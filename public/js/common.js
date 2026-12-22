@@ -28,6 +28,18 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const formData = (form) => Object.fromEntries(new FormData(form).entries());
 
+/** Etiqueta cada celda con su encabezado para que las tablas se vean como tarjetas en el teléfono. */
+function marcarTablas() {
+  document.querySelectorAll('table').forEach((t) => {
+    t.classList.add('resp');
+    const heads = [...t.querySelectorAll('thead th')].map((h) => h.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => {
+      if (td.tagName === 'TD' && td.dataset.label === undefined) td.dataset.label = td.colSpan > 1 ? '' : (heads[i] || '');
+    }));
+  });
+}
+new MutationObserver(marcarTablas).observe(document.documentElement, { childList: true, subtree: true });
+
 /** Dibuja un mapa Leaflet con paradas numeradas y la línea del recorrido. */
 function dibujarMapa(el, paradas, { linea = true } = {}) {
   if (!window.L) { el.innerHTML = '<div class="empty">No se pudo cargar el mapa (sin conexión a internet).</div>'; return null; }
