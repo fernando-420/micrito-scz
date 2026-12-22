@@ -75,7 +75,7 @@ const accion = async (fn) => { try { await fn(); recargar(); } catch (e) { alert
 /* ---------- CU08: líneas, rutas y horarios ---------- */
 async function lineas() {
   const ls = await api('GET', '/lineas');
-  app.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><div><h1>Líneas</h1><p class="sub">Registra líneas, su ruta con paradas y su horario semanal.</p></div><button id="nueva">+ Nueva línea</button></div>
+  app.innerHTML = `<div class="row pagehead"><div><h1>Líneas</h1><p class="sub">Registra líneas, su ruta con paradas y su horario semanal.</p></div><button id="nueva">+ Nueva línea</button></div>
     <table><thead><tr><th>N.º</th><th>Nombre</th><th>Operador</th><th>Estado</th><th>Actualizado</th><th></th></tr></thead><tbody>
     ${ls.map((l) => `<tr><td><strong>${esc(l.numero)}</strong></td><td>${esc(l.nombre)}</td><td>${esc(l.operador)}</td><td>${pillEstado(l.estado)}</td><td class="meta">${esc(l.actualizado_en)}</td>
       <td class="actions"><button class="sec sm" data-e="${l.id}">Editar</button><button class="sec sm" data-r="${l.id}">Ruta y horario</button><button class="danger sm" data-x="${l.id}">Eliminar</button></td></tr>`).join('')}
@@ -140,7 +140,7 @@ async function rutaYHorario(id) {
 /* ---------- Paradas ---------- */
 async function paradas() {
   const ps = await api('GET', '/paradas');
-  app.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><div><h1>Paradas</h1><p class="sub">Puntos de ascenso y descenso, oficiales o referenciales.</p></div><button id="nueva">+ Nueva parada</button></div>
+  app.innerHTML = `<div class="row pagehead"><div><h1>Paradas</h1><p class="sub">Puntos de ascenso y descenso, oficiales o referenciales.</p></div><button id="nueva">+ Nueva parada</button></div>
     <table><thead><tr><th>Nombre</th><th>Zona</th><th>Tipo</th><th>Coordenadas</th><th></th></tr></thead><tbody>
     ${ps.map((p) => `<tr><td>${esc(p.nombre)}</td><td>${esc(p.zona)}</td><td>${esc(p.tipo)}</td><td class="meta">${p.latitud}, ${p.longitud}</td>
       <td class="actions"><button class="sec sm" data-e="${p.id}">Editar</button><button class="danger sm" data-x="${p.id}">Eliminar</button></td></tr>`).join('')}</tbody></table>`;
@@ -162,7 +162,7 @@ function formParada(p) {
 /* ---------- CU09: tarifas ---------- */
 async function tarifas() {
   const ts = await api('GET', '/tarifas');
-  app.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><div><h1>Tarifas</h1><p class="sub">Cada cambio se guarda con usuario, fecha, valor anterior y nuevo.</p></div></div>
+  app.innerHTML = `<div class="row pagehead"><div><h1>Tarifas</h1><p class="sub">Cada cambio se guarda con usuario, fecha, valor anterior y nuevo.</p></div></div>
     <table><thead><tr><th>Categoría</th><th>Monto</th><th>Vigente desde</th><th>Norma / fuente</th><th></th></tr></thead><tbody>
     ${ts.map((t) => `<tr><td>${esc(t.categoria)}</td><td>${t.monto == null ? '<span class="pill warn">Sin tarifa</span>' : bs(t.monto)}</td><td>${esc(t.vigente_desde || '—')}</td>
       <td class="meta">${esc(t.norma_respaldo || '')}${t.fuente ? '<br>' + esc(t.fuente) : ''}</td>
@@ -188,7 +188,7 @@ function formTarifa(t) {
 /* ---------- CU10: micros ---------- */
 async function micros() {
   const [ms, ls] = await Promise.all([api('GET', '/micros'), api('GET', '/lineas')]);
-  app.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><div><h1>Micros</h1><p class="sub">Unidades del piloto y su capacidad máxima configurada.</p></div><button id="nuevo">+ Nuevo micro</button></div>
+  app.innerHTML = `<div class="row pagehead"><div><h1>Micros</h1><p class="sub">Unidades del piloto y su capacidad máxima configurada.</p></div><button id="nuevo">+ Nuevo micro</button></div>
     <table><thead><tr><th>Placa</th><th>Capacidad</th><th>Estado</th><th>Línea</th></tr></thead><tbody>
     ${ms.map((m) => `<tr><td><strong>${esc(m.placa)}</strong></td><td>${m.capacidad_maxima} pasajeros</td><td>${esc(m.estado)}</td><td>${esc(m.linea_numero || '—')}</td></tr>`).join('')}</tbody></table>`;
   $('#nuevo').addEventListener('click', () => {
@@ -205,7 +205,7 @@ async function micros() {
 /* ---------- CU13: revisar reportes ---------- */
 async function reportes() {
   const ps = await api('GET', '/reportes?estado=PENDIENTE');
-  app.innerHTML = `<h1>Bandeja de reportes pendientes</h1><p class="sub">Verifica o rechaza cada reporte con una observación. Solo los incidentes verificados se publican, sin datos del denunciante.</p>
+  app.innerHTML = `<div class="pagehead"><h1>Bandeja de reportes pendientes</h1><p class="sub">Verifica o rechaza cada reporte con una observación. Solo los incidentes verificados se publican, sin datos del denunciante.</p></div>
     ${ps.length ? ps.map((r) => `<div class="card" style="margin-bottom:10px"><div class="result"><div class="badge sm">${esc(r.linea_numero)}</div>
       <div><strong>${esc(r.codigo)}</strong> ${pillEstado(r.estado)} <span class="pill">${r.tipo === 'COBRO' ? 'Cobro indebido' : esc(r.tipo_incidente)}</span>
       <div class="meta">Suceso: ${esc(r.fecha_suceso)}${r.tipo === 'COBRO' ? ` · ${esc(r.hora_cobro)} · cobraron ${bs(r.monto_cobrado)}` : r.lugar ? ' · ' + esc(r.lugar) : ''}${r.contacto ? ' · Contacto: ' + esc(r.contacto) : ''}</div></div></div>
@@ -222,7 +222,7 @@ async function reportes() {
 /* ---------- CU11: listado de incidentes revisados ---------- */
 async function revisados() {
   const ls = await api('GET', '/incidentes/revisados');
-  app.innerHTML = `<h1>Incidentes revisados</h1><p class="sub">Listado por línea de incidentes ya verificados o rechazados.</p>
+  app.innerHTML = `<div class="pagehead"><h1>Incidentes revisados</h1><p class="sub">Listado por línea de incidentes ya verificados o rechazados.</p></div>
     <table><thead><tr><th>Línea</th><th>Código</th><th>Tipo</th><th>Fecha</th><th>Estado</th><th>Observación</th></tr></thead><tbody>
     ${ls.map((r) => `<tr><td><strong>${esc(r.linea_numero)}</strong></td><td>${esc(r.codigo)}</td><td>${esc(r.tipo_incidente)}</td><td>${esc(r.fecha_suceso)}</td><td>${pillEstado(r.estado)}</td><td class="meta">${esc(r.observacion)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Aún no hay incidentes revisados.</td></tr>'}</tbody></table>`;
 }

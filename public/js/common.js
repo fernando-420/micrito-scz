@@ -1,4 +1,33 @@
 // Utilidades compartidas por la app pública y el panel.
+
+/* Fondo: bandera verde-blanco-verde que flamea (franja blanca con bordes ondulados animados).
+   Se pausa si el usuario pidió "reducir movimiento". */
+(function fondoBandera() {
+  document.body.insertAdjacentHTML('afterbegin', `
+    <div class="bandera" aria-hidden="true">
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="1440" height="900" fill="#0f5c4d"/>
+        <path fill="#f6faf8" d="M0,300 C240,260 480,340 720,300 S1200,260 1440,300 L1440,610 C1200,650 960,570 720,610 S240,650 0,610 Z">
+          <animate attributeName="d" dur="8s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"
+            values="M0,300 C240,260 480,340 720,300 S1200,260 1440,300 L1440,610 C1200,650 960,570 720,610 S240,650 0,610 Z;M0,300 C240,340 480,260 720,300 S1200,340 1440,300 L1440,610 C1200,570 960,650 720,610 S240,570 0,610 Z;M0,300 C240,260 480,340 720,300 S1200,260 1440,300 L1440,610 C1200,650 960,570 720,610 S240,650 0,610 Z"/>
+        </path>
+      </svg>
+    </div>`);
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const svg = document.querySelector('.bandera svg');
+    if (svg && svg.pauseAnimations) svg.pauseAnimations();
+  }
+})();
+
+/* Íconos SVG en línea */
+const ICON = {
+  search: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  arrow: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  clock: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  cash: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
+  gear: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  net: '<svg class="net" viewBox="0 0 220 70" fill="none"><path d="M10 14h40l24 22h38l22-20h60" stroke="#ffd68a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M110 36v22h36" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="14" r="5" fill="#0f5c4d" stroke="#fff" stroke-width="2"/><circle cx="110" cy="36" r="6" fill="#ffb347" stroke="#fff" stroke-width="2"/><circle cx="210" cy="16" r="6" fill="#ffb347" stroke="#fff" stroke-width="2"/><circle cx="146" cy="58" r="5" fill="#0f5c4d" stroke="#fff" stroke-width="2"/></svg>',
+};
 async function api(method, url, body) {
   const res = await fetch('/api' + url, {
     method,

@@ -1,6 +1,7 @@
-// Aplicación pública del pasajero (SPA con rutas por hash).
+// Aplicación pública del pasajero (SPA con rutas por hash). Diseño: docs/mockups/mockup-inicio.webp
 const app = $('#app');
 let mapaActual = null;
+$('#lnkPanel').innerHTML = `${ICON.gear}<span>Panel</span>`;
 
 const rutas = {
   inicio: vistaInicio, linea: vistaLinea, tarifas: vistaTarifas, paradas: vistaParadas,
@@ -21,56 +22,91 @@ async function router() {
 window.addEventListener('hashchange', router);
 router();
 
+/** Banner verde de cada pantalla. */
+const hero = (titulo, sub = '', extra = '', { icono = true } = {}) =>
+  `<section class="hero"><h1>${esc(titulo)}${icono ? '<span class="h-ico" aria-hidden="true"></span>' : ''}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}${extra}</section>`;
+
+const horaCorta = (h) => (h ? String(h).slice(0, 5) : null);
+
 /* ---------- CU02: buscar y consultar líneas ---------- */
 async function vistaInicio() {
+  const [todas, paradas, tarifas] = await Promise.all([api('GET', '/lineas'), api('GET', '/paradas'), api('GET', '/tarifas')]);
+  const regular = tarifas.find((t) => t.categoria === 'Regular' && t.monto != null);
+  const sugerencias = ['Plan 3000', 'Equipetrol', 'Bimodal', 'Abasto', 'Mutualista'];
+
   app.innerHTML = `
-    <section class="hero">
-      <h1>¿Qué micro necesitas?</h1>
-      <p class="sub">Consulta recorridos, paradas, horarios y tarifas de las líneas de Santa Cruz de la Sierra.</p>
-      <label for="q" style="color:#cfe7e0">Número o nombre de la línea</label>
-      <input id="q" type="search" placeholder="Ej.: 35, Plan 3000, Equipetrol" autocomplete="off">
-    </section>
+    <section class="hero"><div class="hero-grid">
+      <div>
+        <h1>¿Qué micro necesitas?<span class="h-ico" aria-hidden="true"></span></h1>
+        <p class="sub">Consulta recorridos, paradas, horarios y tarifas de las líneas de Santa Cruz de la Sierra.</p>
+        <form class="search" id="fbus" role="search">
+          ${ICON.search}
+          <input id="q" type="search" placeholder="Ej.: 35, Plan 3000, Equipetrol" autocomplete="off" aria-label="Número o nombre de la línea">
+          <button class="accent">${ICON.search}<span class="txt">Buscar</span></button>
+        </form>
+        <div class="qchips" aria-label="Búsquedas rápidas">${sugerencias.map((s) => `<button type="button" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+      </div>
+      <aside class="glass" aria-label="Resumen del servicio">
+        <b>${todas.length} líneas activas · Santa Cruz de la Sierra</b>
+        <div class="stat">${ICON.arrow}<span>${todas.length} líneas con ruta registrada</span></div>
+        <div class="stat">${ICON.search}<span>${paradas.length} paradas en el mapa</span></div>
+        <div class="stat">${ICON.cash}<span>${regular ? `Tarifa regular ${bs(regular.monto)}` : 'Tarifa regular no registrada'}</span></div>
+        ${ICON.net}
+      </aside>
+    </div></section>
     <div id="lista"></div>`;
+
   const lista = $('#lista');
   let t;
   const cargar = async () => {
-    const q = $('#q').value;
     try {
-      const datos = await api('GET', '/lineas?q=' + encodeURIComponent(q));
+      const datos = await api('GET', '/lineas?q=' + encodeURIComponent($('#q').value));
       lista.innerHTML = datos.length
-        ? `<div class="grid">${datos.map((l) => `
-            <a class="card linea-card" href="#/linea/${l.id}">
+        ? `<div class="grid">${datos.map((l) => {
+          const h = horaCorta(l.hora_inicio) && horaCorta(l.hora_fin) ? `${horaCorta(l.hora_inicio)} – ${horaCorta(l.hora_fin)}` : null;
+          return `<a class="card linea-card" href="#/linea/${l.id}">
               <div class="badge">${esc(l.numero)}</div>
-              <div><strong>${esc(l.nombre)}</strong><div class="meta">${esc(l.operador)}</div></div>
-            </a>`).join('')}</div>`
+              <div class="body"><strong>${esc(l.nombre)}</strong><div class="meta">${esc(l.operador)}</div>
+                <div class="chips">
+                  <span class="chip ${l.estado === 'ACTIVA' ? 'ok' : 'warn'}"><span class="dot"></span>${l.estado === 'ACTIVA' ? 'Activa' : 'En revisión'}</span>
+                  <span class="chip">${ICON.cash}${regular ? bs(regular.monto) : 'Sin tarifa'}</span>
+                  <span class="chip">${ICON.clock}${h ? h : 'Sin horario'}</span>
+                </div></div>
+              <span class="arrow" aria-hidden="true">${ICON.arrow}</span>
+            </a>`;
+        }).join('')}</div>`
         : '<div class="empty">No se encontraron líneas con esa búsqueda.</div>';
     } catch (e) { lista.innerHTML = msg(e.message); }
   };
   $('#q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(cargar, 250); });
+  $('#fbus').addEventListener('submit', (ev) => { ev.preventDefault(); cargar(); });
+  $$('.qchips button').forEach((b) => b.addEventListener('click', () => { $('#q').value = b.dataset.s; cargar(); }));
   await cargar();
 }
 
 async function vistaLinea(id) {
-  const l = await api('GET', '/lineas/' + id);
-  const incidentes = await api('GET', `/lineas/${id}/incidentes`);
+  const [l, incidentes] = await Promise.all([api('GET', '/lineas/' + id), api('GET', `/lineas/${id}/incidentes`)]);
   const sentidos = Object.keys(l.rutas);
   let actual = sentidos[0];
   app.innerHTML = `
-    <a href="#/">← Volver a las líneas</a>
-    <div class="result" style="margin-top:12px"><div class="badge">${esc(l.numero)}</div>
-      <div><h1 style="margin:0">${esc(l.nombre)}</h1><div class="meta">Operador: ${esc(l.operador)} · Fuente: ${esc(l.fuente)} · Actualizado: ${esc(l.actualizado_en)}</div></div></div>
+    <section class="hero">
+      <a class="back" href="#/">← Volver a las líneas</a>
+      <div class="result" style="margin:0"><div class="badge" style="background:#fff;color:var(--brand)">${esc(l.numero)}</div>
+        <div><h1 style="margin:0">${esc(l.nombre)}</h1>
+        <div class="meta" style="color:#d3ebe3">Operador: ${esc(l.operador)} · Fuente: ${esc(l.fuente)} · Actualizado: ${esc(l.actualizado_en)}</div></div></div>
+    </section>
     ${sentidos.length ? `
     <div class="tabs" role="tablist">${sentidos.map((s) => `<button role="tab" data-s="${s}">${s === 'IDA' ? 'Ida' : 'Vuelta'}</button>`).join('')}</div>
     <div class="two"><div id="map"></div><div class="card"><h2 style="margin-top:0">Paradas</h2><ol class="stops" id="paradas"></ol></div></div>`
     : '<div class="msg err">Esta línea aún no tiene ruta registrada.</div>'}
-    <h2>Horario de servicio</h2>
+    <div class="section-title"><h2>Horario de servicio</h2></div>
     ${l.horarios.length ? `<table><thead><tr><th>Día</th><th>Inicio</th><th>Fin</th><th>Frecuencia</th></tr></thead><tbody>
       ${l.horarios.map((h) => `<tr><td>${DIAS[h.dia]}</td><td>${esc(h.hora_inicio)}</td><td>${esc(h.hora_fin)}</td><td>cada ${h.frecuencia_min} min</td></tr>`).join('')}</tbody></table>`
       : '<div class="empty">Horario no disponible.</div>'}
-    <h2>Incidentes verificados</h2>
+    <div class="section-title"><h2>Incidentes verificados</h2></div>
     ${incidentes.length ? incidentes.map((i) => `<div class="card" style="margin-bottom:8px"><strong>${esc(i.tipo_incidente)}</strong> · ${esc(i.fecha_suceso)}${i.lugar ? ' · ' + esc(i.lugar) : ''}<div>${esc(i.descripcion)}</div></div>`).join('')
       : '<div class="empty">Sin incidentes verificados para esta línea.</div>'}
-    <p style="margin-top:20px"><a class="btn" href="#/reportar?linea=${l.id}">Reportar un cobro o incidente de esta línea</a></p>`;
+    <p style="margin-top:20px"><a class="btn accent" href="#/reportar?linea=${l.id}">Reportar un cobro o incidente de esta línea</a></p>`;
 
   const pintar = () => {
     if (!sentidos.length) return;
@@ -87,29 +123,29 @@ async function vistaLinea(id) {
 /* ---------- CU03: tarifas ---------- */
 async function vistaTarifas() {
   const t = await api('GET', '/tarifas');
-  app.innerHTML = `
-    <h1>Tarifas autorizadas</h1>
-    <p class="sub">Solo se muestran los valores cargados por el administrador autorizado, con su norma de respaldo y vigencia.</p>
+  app.innerHTML = `${hero('Tarifas autorizadas', 'Solo se muestran los valores cargados por el administrador autorizado, con su norma de respaldo y vigencia.')}
     <table><thead><tr><th>Categoría</th><th>Tarifa</th><th>Vigente desde</th><th>Norma de respaldo</th></tr></thead><tbody>
     ${t.map((x) => `<tr><td><strong>${esc(x.categoria)}</strong><div class="meta">${esc(x.descripcion || '')}</div></td>
       <td>${x.monto == null ? '<span class="pill warn">Sin tarifa registrada</span>' : x.monto === 0 ? 'Exento' : `<strong>${bs(x.monto)}</strong>`}</td>
       <td>${esc(x.vigente_desde || '—')}</td><td>${x.norma_respaldo ? `${esc(x.norma_respaldo)}<div class="meta">${esc(x.fuente)}</div>` : '—'}</td></tr>`).join('')}
     </tbody></table>
-    <p class="meta">¿Te cobraron más? <a href="#/reportar?tipo=COBRO">Reporta un cobro indebido</a>.</p>`;
+    <p class="card" style="margin-top:14px">¿Te cobraron más? <a href="#/reportar?tipo=COBRO">Reporta un cobro indebido</a>.</p>`;
 }
 
 /* ---------- Paradas ---------- */
 async function vistaParadas() {
   const ps = await api('GET', '/paradas');
-  app.innerHTML = `<h1>Paradas</h1><p class="sub">Puntos de ascenso y descenso registrados. Toca una parada para ver qué líneas pasan.</p>
+  app.innerHTML = `${hero('Paradas', 'Puntos de ascenso y descenso registrados. Toca una parada para ver qué líneas pasan.')}
     <div class="two"><div id="map"></div><div><div id="detalle" class="card" style="margin-bottom:12px">Selecciona una parada de la lista.</div>
     <div class="card" style="max-height:340px;overflow:auto"><ul style="list-style:none;margin:0;padding:0">
-    ${ps.map((p) => `<li><button class="sec sm" style="width:100%;text-align:left;margin-bottom:4px" data-id="${p.id}">${esc(p.nombre)} <span class="meta">· ${esc(p.zona)}</span></button></li>`).join('')}</ul></div></div></div>`;
+    ${ps.map((p) => `<li><button class="sec sm" style="width:100%;justify-content:flex-start;margin-bottom:4px" data-id="${p.id}">${esc(p.nombre)} <span class="meta">· ${esc(p.zona)}</span></button></li>`).join('')}</ul></div></div></div>`;
   mapaActual = dibujarMapa($('#map'), ps, { linea: false });
   $$('button[data-id]').forEach((b) => b.addEventListener('click', async () => {
     const p = await api('GET', '/paradas/' + b.dataset.id);
+    const vistas = new Set();
+    const lineasUnicas = p.lineas.filter((l) => !vistas.has(l.id) && vistas.add(l.id));
     $('#detalle').innerHTML = `<strong>${esc(p.nombre)}</strong> <span class="pill ${p.tipo === 'OFICIAL' ? 'ok' : ''}">${p.tipo === 'OFICIAL' ? 'Oficial' : 'Referencial'}</span>
-      <div class="meta">${esc(p.zona)}</div><div style="margin-top:8px">Líneas: ${p.lineas.length ? p.lineas.map((l, i, a) => a.findIndex((x) => x.id === l.id) === i ? `<a href="#/linea/${l.id}">${esc(l.numero)}</a>` : '').filter(Boolean).join(', ') : 'ninguna'}</div>`;
+      <div class="meta">${esc(p.zona)}</div><div style="margin-top:8px">Líneas: ${lineasUnicas.length ? lineasUnicas.map((l) => `<a href="#/linea/${l.id}">${esc(l.numero)}</a>`).join(', ') : 'ninguna'}</div>`;
     if (mapaActual) mapaActual.setView([p.latitud, p.longitud], 16);
   }));
 }
@@ -118,18 +154,19 @@ async function vistaParadas() {
 async function vistaPlanificar() {
   const ps = await api('GET', '/paradas');
   const opts = ps.map((p) => `<option value="${p.id}">${esc(p.nombre)} (${esc(p.zona)})</option>`).join('');
-  app.innerHTML = `<h1>Planificar viaje</h1><p class="sub">Elige tu parada de origen y destino para ver las líneas que te llevan directo.</p>
+  app.innerHTML = `${hero('Planificar viaje', 'Elige tu parada de origen y destino para ver las líneas que te llevan directo.')}
     <form class="card row" id="f">
       <div class="field"><label for="o">Origen</label><select id="o" required><option value="">Selecciona…</option>${opts}</select></div>
       <div class="field"><label for="d">Destino</label><select id="d" required><option value="">Selecciona…</option>${opts}</select></div>
-      <button>Buscar líneas</button></form><div id="res" style="margin-top:16px"></div>`;
+      <button class="accent">Buscar líneas</button></form><div id="res" style="margin-top:16px"></div>`;
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try {
       const r = await api('GET', `/planificar?origen=${$('#o').value}&destino=${$('#d').value}`);
       $('#res').innerHTML = r.opciones.length
         ? r.opciones.map((o) => `<a class="card linea-card" style="margin-bottom:10px" href="#/linea/${o.id}"><div class="badge">${esc(o.numero)}</div>
-            <div><strong>${esc(o.nombre)}</strong><div class="meta">Sentido ${o.sentido === 'IDA' ? 'ida' : 'vuelta'} · ${o.paradas_de_viaje} parada(s) de viaje · ${esc(o.operador)}</div></div></a>`).join('')
+            <div class="body"><strong>${esc(o.nombre)}</strong><div class="meta">Sentido ${o.sentido === 'IDA' ? 'ida' : 'vuelta'} · ${o.paradas_de_viaje} parada(s) de viaje · ${esc(o.operador)}</div></div>
+            <span class="arrow" aria-hidden="true">${ICON.arrow}</span></a>`).join('')
         : '<div class="empty">No hay líneas directas entre esas paradas. Prueba con otro origen o destino.</div>';
     } catch (e) { $('#res').innerHTML = msg(e.message); }
   });
@@ -141,8 +178,8 @@ async function vistaReportar() {
   const [lineas, cats] = await Promise.all([api('GET', '/lineas'), api('GET', '/categorias')]);
   let tipo = params.get('tipo') === 'COBRO' ? 'COBRO' : 'INCIDENTE';
   const hoy = new Date().toISOString().slice(0, 10);
-  app.innerHTML = `<h1>Registrar un reporte</h1><p class="sub">Tu reporte será revisado antes de publicarse. El contacto es opcional y nunca se publica.</p>
-    <div class="tabs"><button data-t="INCIDENTE">Incidente</button><button data-t="COBRO">Cobro indebido</button></div>
+  app.innerHTML = `${hero('Registrar un reporte', 'Tu reporte será revisado antes de publicarse. El contacto es opcional y nunca se publica.',
+    '<div class="tabs" style="margin:0"><button data-t="INCIDENTE">Incidente</button><button data-t="COBRO">Cobro indebido</button></div>')}
     <form class="card" id="f" novalidate><div class="row">
       <div class="field"><label for="linea_id">Línea *</label><select id="linea_id" name="linea_id"><option value="">Selecciona…</option>
         ${lineas.map((l) => `<option value="${l.id}" ${params.get('linea') == l.id ? 'selected' : ''}>${esc(l.numero)} · ${esc(l.nombre)}</option>`).join('')}</select></div>
@@ -150,7 +187,7 @@ async function vistaReportar() {
       <div class="row" id="especificos" style="margin-top:12px"></div>
       <div style="margin-top:12px"><label for="descripcion">Descripción * (10 a 500 caracteres)</label><textarea id="descripcion" name="descripcion" rows="4" maxlength="500"></textarea></div>
       <div style="margin-top:12px"><label for="contacto">Contacto (opcional, no se publica)</label><input id="contacto" name="contacto" maxlength="100"></div>
-      <div id="out"></div><p><button>Enviar reporte</button></p></form>`;
+      <div id="out"></div><p><button class="accent">Enviar reporte</button></p></form>`;
   const esp = () => {
     $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tipo));
     $('#especificos').innerHTML = tipo === 'INCIDENTE'
@@ -171,7 +208,7 @@ async function vistaReportar() {
       app.innerHTML = `<div class="card" style="text-align:center;padding:30px"><h1>Reporte registrado</h1>
         <p>Guarda tu código de seguimiento:</p><p style="font-size:30px;font-weight:800;letter-spacing:2px">${esc(r.codigo)}</p>
         <p class="meta">Estado: ${esc(r.estado)}. Un revisor lo verificará antes de publicarlo.</p>
-        <a class="btn" href="#/seguimiento?codigo=${encodeURIComponent(r.codigo)}">Ver seguimiento</a></div>`;
+        <a class="btn accent" href="#/seguimiento?codigo=${encodeURIComponent(r.codigo)}">Ver seguimiento</a></div>`;
     } catch (e) { $('#out').innerHTML = msg(e.message); }
   });
 }
@@ -179,8 +216,8 @@ async function vistaReportar() {
 /* ---------- CU07: seguimiento de reporte ---------- */
 async function vistaSeguimiento() {
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
-  app.innerHTML = `<h1>Seguimiento de reporte</h1><p class="sub">Ingresa el código que recibiste al enviar tu reporte.</p>
-    <form class="card row" id="f"><div class="field"><label for="codigo">Código de seguimiento</label><input id="codigo" placeholder="MSCZ-XXXXXX" value="${esc(params.get('codigo') || '')}" required></div><button>Consultar</button></form>
+  app.innerHTML = `${hero('Seguimiento de reporte', 'Ingresa el código que recibiste al enviar tu reporte.')}
+    <form class="card row" id="f"><div class="field"><label for="codigo">Código de seguimiento</label><input id="codigo" placeholder="MSCZ-XXXXXX" value="${esc(params.get('codigo') || '')}" required></div><button class="accent">Consultar</button></form>
     <div id="res" style="margin-top:16px"></div>`;
   const consultar = async () => {
     try {
