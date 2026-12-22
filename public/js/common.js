@@ -80,9 +80,38 @@ function dibujarMapa(el, paradas, { linea = true } = {}) {
     L.marker([p.latitud, p.longitud]).addTo(mapa)
       .bindPopup(`<b>${linea ? i + 1 + '. ' : ''}${esc(p.nombre)}</b><br>${esc(p.zona)} · ${esc(p.tipo || '')}`);
   });
-  if (linea && pts.length > 1) L.polyline(pts, { color: '#0f5c4d', weight: 4 }).addTo(mapa);
   mapa.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
+  if (linea && pts.length > 1) {
+    // Mientras se calcula, línea recta punteada; luego se reemplaza por el trazado por las calles.
+    const provisoria = L.polyline(pts, { color: '#0f5c4d', weight: 3, dashArray: '6 8', opacity: .6 }).addTo(mapa);
+    trazarPorCalles(pts).then((calle) => {
+      if (!mapa._container || !mapa._container.isConnected) return;
+      if (!calle) return; // sin conexión al servicio de rutas: se queda la línea recta
+      mapa.removeLayer(provisoria);
+      const trazo = L.polyline(calle, { color: '#0f5c4d', weight: 5, opacity: .9, lineJoin: 'round' }).addTo(mapa);
+      mapa.fitBounds(trazo.getBounds(), { padding: [30, 30], maxZoom: 15 });
+    });
+  }
   return mapa;
+}
+
+/** Trazado real por calles con OSRM (servicio público, perfil auto). Devuelve [[lat,lng],...] o null. */
+async function trazarPorCalles(pts) {
+  const clave = 'ruta:' + pts.map((p) => p.join(',')).join('|');
+  try {
+    const guardado = sessionStorage.getItem(clave);
+    if (guardado) return JSON.parse(guardado);
+    const coords = pts.map((p) => `${p[1]},${p[0]}`).join(';');
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`, { signal: ctl.signal });
+    clearTimeout(t);
+    const j = await r.json();
+    if (j.code !== 'Ok' || !j.routes || !j.routes[0]) return null;
+    const linea = j.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+    try { sessionStorage.setItem(clave, JSON.stringify(linea)); } catch { /* cuota llena: se ignora */ }
+    return linea;
+  } catch { return null; }
 }
 
 /* Efecto de onda al presionar cualquier botón */
