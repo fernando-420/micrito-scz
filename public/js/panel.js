@@ -133,11 +133,11 @@ async function ir(k) {
 const recargar = () => ir(seccionActual);
 
 /** Envía un formulario de diálogo; muestra el error dentro del diálogo si falla. */
-function enviar(dialogo, fn) {
+function enviar(dialogo, fn, despues) {
   const f = $('form', dialogo);
   f.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    try { await fn(formData(f)); dialogo.close(); recargar(); }
+    try { const r = await fn(formData(f)); dialogo.close(); recargar(); if (despues) despues(r); }
     catch (e) { $('.out', dialogo).innerHTML = msg(e.message); }
   });
 }
@@ -167,7 +167,8 @@ function formLinea(l) {
     <div class="field"><label>Estado</label><select name="estado">${['INACTIVA', 'ACTIVA'].map((e) => `<option ${l?.estado === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div></div>
     <p class="meta">Una línea solo puede estar ACTIVA si su ruta tiene al menos 2 paradas.</p>
     <div class="out"></div><div class="actions"><button>Guardar</button><button type="button" class="sec" data-cerrar>Cancelar</button></div></form>`);
-  enviar(d, (v) => l ? api('PUT', '/lineas/' + l.id, v) : api('POST', '/lineas', v));
+  // al crear una línea nueva se abre enseguida el editor de ruta, para agregar sus paradas
+  enviar(d, (v) => l ? api('PUT', '/lineas/' + l.id, v) : api('POST', '/lineas', v), (r) => { if (!l && r?.id) rutaYHorario(r.id); });
 }
 
 async function rutaYHorario(id) {
