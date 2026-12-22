@@ -59,7 +59,11 @@ h2 { font-size: 19px; margin: 24px 0 10px; }
 .qchips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .qchips button { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: 99px; padding: 5px 15px; font-size: 14px; font-weight: 600; }
 .qchips button:hover { background: rgba(255,255,255,.26); }
-.glass { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.32); border-radius: 14px; padding: 16px 18px; backdrop-filter: blur(6px); }
+.glass { position: relative; overflow: hidden; isolation: isolate; border: 1px solid rgba(255,255,255,.32); border-radius: 14px; padding: 16px 18px; background: rgba(10,72,60,.55); }
+/* Mapa de Santa Cruz (anillos) como fondo suave, teñido de verde para que el texto se lea */
+.glass::before { content: ""; position: absolute; inset: 0; z-index: -2; background: url(/img/mapa-scz.webp) center / cover no-repeat; opacity: .95; filter: saturate(.9) contrast(1.05); }
+.glass::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(160deg, rgba(8,60,50,.80), rgba(15,92,77,.42) 50%, rgba(8,60,50,.62)); }
+.glass b, .glass .stat { text-shadow: 0 1px 3px rgba(0,0,0,.45); }
 .glass b { display: block; margin-bottom: 8px; }
 .glass .stat { display: flex; gap: 10px; align-items: center; font-size: 15px; color: #e6f4ef; margin: 6px 0; }
 .glass svg.net { width: 100%; height: 70px; margin-top: 6px; }

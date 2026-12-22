@@ -51,7 +51,6 @@ async function vistaInicio() {
         <div class="stat">${ICON.arrow}<span>${todas.length} líneas con ruta registrada</span></div>
         <div class="stat">${ICON.search}<span>${paradas.length} paradas en el mapa</span></div>
         <div class="stat">${ICON.cash}<span>${regular ? `Tarifa regular ${bs(regular.monto)}` : 'Tarifa regular no registrada'}</span></div>
-        ${ICON.net}
       </aside>
     </div></section>
     <div id="lista"></div>`;
