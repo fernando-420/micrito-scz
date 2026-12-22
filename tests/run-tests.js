@@ -206,6 +206,16 @@ async function caso(id, funcionalidad, entrada, esperado, fn) {
       return { ok: r.data.length === 0, obtenido: `${r.data.length} resultado(s)` };
     });
 
+  await caso('CP-022', 'Cerca de mí: qué micro tomar desde mi ubicación hacia Mutualista (CU01)', 'GET /cerca-de-mi?lat=-17.7918&lng=-63.1653&destino=10 (a ~30 m del Terminal Bimodal); ubicación inválida',
+    'Primera opción: línea 7 subiendo en Terminal Bimodal (< 100 m); 400 con latitud inválida', async () => {
+      anonimo();
+      const r = await api('GET', '/cerca-de-mi?lat=-17.7918&lng=-63.1653&destino=10');
+      const mal = await api('GET', '/cerca-de-mi?lat=abc&lng=-63.1653&destino=10');
+      const o = r.data.opciones && r.data.opciones[0];
+      const ok = r.status === 200 && !!o && o.numero === '7' && o.parada_abordaje.nombre === 'Terminal Bimodal' && o.caminata_m < 100 && mal.status === 400;
+      return { ok, obtenido: o ? `línea ${o.numero}, sube en ${o.parada_abordaje.nombre}, camina ${o.caminata_m} m; latitud inválida → ${mal.status}` : `sin opciones (${r.status})` };
+    });
+
   await caso('CP-021', 'Admin crea categoría con tarifa; nombre repetido y sin sesión se rechazan', 'POST /categorias "Niño menor de 5" + POST /tarifas Bs 0; repetir nombre; sin sesión',
     '201 + tarifa Bs 0; 409 al repetir; 401/403 sin sesión', async () => {
       anonimo();

@@ -26,6 +26,7 @@ router.get('/lineas/:id/incidentes', linea.incidentes);
 router.get('/paradas', parada.listar);
 router.get('/paradas/:id', parada.detalle);
 router.get('/planificar', plan.planificar);
+router.get('/cerca-de-mi', plan.cercaDeMi);
 router.get('/categorias', tarifa.categorias);
 router.get('/tarifas', tarifa.consultar);
 router.post('/reportes', reporte.crear);

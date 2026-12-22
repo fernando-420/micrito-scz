@@ -150,28 +150,77 @@ async function vistaParadas() {
   }));
 }
 
-/* ---------- CU01: planificar viaje (Should Have) ---------- */
+/* ---------- CU01: planificar viaje (Should Have) — entre paradas o desde mi ubicación ---------- */
 async function vistaPlanificar() {
   const ps = await api('GET', '/paradas');
   const opts = ps.map((p) => `<option value="${p.id}">${esc(p.nombre)} (${esc(p.zona)})</option>`).join('');
-  app.innerHTML = `${hero('Planificar viaje', 'Elige tu parada de origen y destino para ver las líneas que te llevan directo.')}
-    <form class="card row" id="f">
-      <div class="field"><label for="o">Origen</label><select id="o" required><option value="">Selecciona…</option>${opts}</select></div>
-      <div class="field"><label for="d">Destino</label><select id="d" required><option value="">Selecciona…</option>${opts}</select></div>
-      <button class="accent">Buscar líneas</button></form><div id="res" style="margin-top:16px"></div>`;
+  let modo = 'ubicacion';
+  app.innerHTML = `${hero('Planificar viaje', 'Dinos a dónde vas: te decimos qué micro tomar y cuál te deja más cerca de ti.',
+    '<div class="tabs" style="margin:0"><button data-m="ubicacion">📍 Desde mi ubicación</button><button data-m="paradas">Entre dos paradas</button></div>')}
+    <form class="card row" id="f"></form><div id="res" style="margin-top:16px"></div>`;
+  const metros = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${m} m`);
+  const tarjetaOpcion = (o, extra = '') => `<a class="card linea-card" style="margin-bottom:10px" href="#/linea/${o.id}"><div class="badge">${esc(o.numero)}</div>
+    <div class="body"><strong>${esc(o.nombre)}</strong><div class="meta">Sentido ${o.sentido === 'IDA' ? 'ida' : 'vuelta'} · ${o.paradas_de_viaje} parada(s) de viaje · ${esc(o.operador)}</div>${extra}</div>
+    <span class="arrow" aria-hidden="true">${ICON.arrow}</span></a>`;
+
+  const pintarForm = () => {
+    $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.m === modo));
+    $('#res').innerHTML = '';
+    $('#f').innerHTML = modo === 'ubicacion'
+      ? `<div class="field" style="flex:2"><label for="d">¿A dónde vas?</label><select id="d" required><option value="">Selecciona tu destino…</option>${opts}</select></div>
+         <button class="accent" id="btnUbic">📍 Usar mi ubicación y buscar</button>
+         <p class="meta" style="flex-basis:100%;margin:0">Tu ubicación se usa solo para calcular la distancia a las paradas; no se guarda en el servidor.</p>`
+      : `<div class="field"><label for="o">Origen</label><select id="o" required><option value="">Selecciona…</option>${opts}</select></div>
+         <div class="field"><label for="d">Destino</label><select id="d" required><option value="">Selecciona…</option>${opts}</select></div>
+         <button class="accent">Buscar líneas</button>`;
+  };
+  $$('.tabs button').forEach((b) => b.addEventListener('click', () => { modo = b.dataset.m; pintarForm(); }));
+
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    const res = $('#res');
     try {
-      const r = await api('GET', `/planificar?origen=${$('#o').value}&destino=${$('#d').value}`);
-      $('#res').innerHTML = r.opciones.length
-        ? r.opciones.map((o) => `<a class="card linea-card" style="margin-bottom:10px" href="#/linea/${o.id}"><div class="badge">${esc(o.numero)}</div>
-            <div class="body"><strong>${esc(o.nombre)}</strong><div class="meta">Sentido ${o.sentido === 'IDA' ? 'ida' : 'vuelta'} · ${o.paradas_de_viaje} parada(s) de viaje · ${esc(o.operador)}</div></div>
-            <span class="arrow" aria-hidden="true">${ICON.arrow}</span></a>`).join('')
-        : '<div class="empty">No hay líneas directas entre esas paradas. Prueba con otro origen o destino.</div>';
-    } catch (e) { $('#res').innerHTML = msg(e.message); }
+      if (modo === 'paradas') {
+        const r = await api('GET', `/planificar?origen=${$('#o').value}&destino=${$('#d').value}`);
+        res.innerHTML = r.opciones.length ? r.opciones.map((o) => tarjetaOpcion(o)).join('')
+          : '<div class="empty">No hay líneas directas entre esas paradas. Prueba con otro origen o destino.</div>';
+        return;
+      }
+      if (!$('#d').value) throw new Error('Selecciona tu destino');
+      if (!navigator.geolocation) throw new Error('Tu navegador no permite obtener la ubicación. Usa la pestaña "Entre dos paradas".');
+      res.innerHTML = '<div class="empty">Obteniendo tu ubicación…</div>';
+      const pos = await new Promise((ok, fallo) => navigator.geolocation.getCurrentPosition(ok, fallo, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }))
+        .catch((e) => { throw new Error(e.code === 1 ? 'No diste permiso de ubicación. Actívalo en tu navegador o usa "Entre dos paradas".' : 'No se pudo obtener tu ubicación. Revisa que el GPS esté activo e inténtalo de nuevo.'); });
+      const { latitude: lat, longitude: lng } = pos.coords;
+      const r = await api('GET', `/cerca-de-mi?lat=${lat}&lng=${lng}&destino=${$('#d').value}`);
+      if (!r.opciones.length) {
+        const pc = r.parada_mas_cercana;
+        res.innerHTML = `<div class="card"><strong>No hay una línea directa cerca de ti hacia ${esc(r.destino.nombre)}.</strong>
+          <p class="meta">${pc ? `La parada registrada más cercana es ${esc(pc.nombre)} (${metros(pc.distancia_m)}). ` : ''}Buscamos en un radio de ${metros(r.radio_m)}. Prueba "Entre dos paradas" para ver otras combinaciones.</p></div>`;
+        return;
+      }
+      const mejor = r.opciones[0];
+      res.innerHTML = `<div class="card" style="margin-bottom:12px;border-left:5px solid var(--accent)"><strong>Te conviene la línea ${esc(mejor.numero)}</strong>
+        <div class="meta">Camina ${metros(mejor.caminata_m)} hasta <b>${esc(mejor.parada_abordaje.nombre)}</b> y toma el micro hacia ${esc(r.destino.nombre)} (${mejor.paradas_de_viaje} parada(s)).</div></div>
+        <div id="mapaCerca" style="height:300px;margin-bottom:14px"></div>
+        <h2 class="section-title" style="font-size:17px">Todas las opciones, de la que te deja más cerca a la más lejana</h2>
+        ${r.opciones.map((o) => tarjetaOpcion(o, `<div class="chips"><span class="chip ok">🚶 ${metros(o.caminata_m)} a pie</span><span class="chip">Subes en ${esc(o.parada_abordaje.nombre)}</span></div>`)).join('')}`;
+      if (window.L) {
+        if (mapaActual) mapaActual.remove();
+        const m = mapaActual = L.map('mapaCerca');
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(m);
+        const yo = [lat, lng], sube = [mejor.parada_abordaje.latitud, mejor.parada_abordaje.longitud], baja = [r.destino.latitud, r.destino.longitud];
+        L.circleMarker(yo, { radius: 9, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(m).bindPopup('Tú estás aquí');
+        L.marker(sube).addTo(m).bindPopup(`<b>Subes aquí</b><br>${esc(mejor.parada_abordaje.nombre)}`);
+        L.marker(baja).addTo(m).bindPopup(`<b>Destino</b><br>${esc(r.destino.nombre)}`);
+        L.polyline([yo, sube], { color: '#f39c12', weight: 4, dashArray: '2 8' }).addTo(m);
+        L.polyline([sube, baja], { color: '#0f5c4d', weight: 4, opacity: .7 }).addTo(m);
+        m.fitBounds([yo, sube, baja], { padding: [30, 30], maxZoom: 16 });
+      }
+    } catch (e) { res.innerHTML = msg(e.message); }
   });
+  pintarForm();
 }
-
 /* ---------- CU04 / CU05: registrar reclamo o incidente ---------- */
 async function vistaReportar() {
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
