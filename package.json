@@ -1,0 +1,16 @@
+{
+  "name": "micrito-scz",
+  "version": "1.0.0",
+  "description": "Sistema de información del transporte público (micros) de Santa Cruz de la Sierra",
+  "main": "src/server.js",
+  "scripts": {
+    "db:init": "node scripts/init-db.js",
+    "start": "node src/server.js",
+    "test": "node tests/run-tests.js"
+  },
+  "author": "Fernando Adriel Montero Casanova",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}
