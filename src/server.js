@@ -10,7 +10,8 @@ function crearApp() {
   app.use(cargarSesion);
   app.use('/api', routes);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
-  app.use(express.static(path.join(__dirname, '..', 'public')));
+  // no-cache: el navegador revalida siempre (ETag), así nunca queda una versión vieja de la interfaz
+  app.use(express.static(path.join(__dirname, '..', 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
   app.use(manejarErrores);
   return app;
 }
