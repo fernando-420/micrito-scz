@@ -252,3 +252,18 @@ body.en-login main { padding: 0; max-width: none; }
 .google:hover { background: #f4f8f6; box-shadow: 0 6px 16px rgba(0,0,0,.14); }
 .google svg { width: 22px; height: 22px; }
 #gSlot { display: flex; justify-content: center; }
+
+/* Login en computadora: ilustración y mensaje a la izquierda, tarjeta a la derecha */
+.login-lema { display: none; }
+@media (min-width: 900px) {
+  body.en-login main { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 28px; }
+  .login-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 470px; grid-template-rows: auto 1fr auto; max-width: 1120px; width: 100%; min-height: min(720px, calc(100vh - 56px)); margin: 0; border-radius: 30px; overflow: hidden;
+    background: linear-gradient(160deg, #0b5645, #08402f 60%, #06352b); box-shadow: 0 30px 80px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.12); }
+  .login-head { grid-column: 1; grid-row: 1; }
+  .login-lema { display: block; grid-column: 1; grid-row: 2; align-self: center; padding: 8px 44px; color: #e6f4ef; }
+  .login-lema h2 { color: #fff; font-size: 28px; margin: 0 0 12px; }
+  .login-lema ul { margin: 0; padding-left: 20px; font-size: 17px; line-height: 1.7; }
+  .login-lema li::marker { color: var(--accent); }
+  .login-foot { grid-column: 1; grid-row: 3; align-self: end; margin: 0; padding: 0; }
+  .login-card { grid-column: 2; grid-row: 1 / 4; align-self: center; margin: 60px 40px 40px; }
+}

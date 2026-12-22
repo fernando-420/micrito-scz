@@ -40,6 +40,8 @@ function vistaLogin(error = '') {
   };
   app.innerHTML = `<div class="login-wrap">
     <img class="login-head" src="/img/login-cabecera.webp" alt="MICRITO-SCZ · Transporte más cerca de ti">
+    <div class="login-lema"><h2>Panel del personal</h2>
+      <ul><li>Administra líneas, rutas, paradas, horarios y tarifas.</li><li>Revisa los reportes de cobros e incidentes de los pasajeros.</li><li>Registra micros con su placa e interno.</li></ul></div>
     <form class="login-card" id="f">
       <span class="login-user" aria-hidden="true">${I.user}</span>
       <h1>Iniciar sesión</h1>
