@@ -1,16 +1,9 @@
-// Casos de prueba funcionales (caja negra) ejecutados contra la API con una BD temporal.
+// Casos de prueba funcionales (caja negra) ejecutados contra la API con una base MySQL de pruebas.
 // Uso: npm test. Cada caso imprime ID, funcionalidad, entrada, esperado, obtenido y estado.
 // Los casos se vinculan a los criterios de aceptación (CA) y reglas de negocio (RN) del informe.
-const os = require('node:os');
-const path = require('node:path');
-const fs = require('node:fs');
-
-const tmp = path.join(os.tmpdir(), `micrito-test-${Date.now()}.db`);
-process.env.DB_PATH = tmp;
-const log = console.log;
-console.log = () => {};                 // silencia la salida de init-db
-require('../scripts/init-db');
-console.log = log;
+// Usa la base de pruebas "micrito_scz_test" (se recrea en cada ejecución; la base real no se toca).
+process.env.MYSQL_DATABASE = 'micrito_scz_test';
+const { inicializar } = require('../scripts/init-db');
 const { crearApp } = require('../src/server');
 
 const server = crearApp().listen(0);
@@ -42,6 +35,7 @@ async function caso(id, funcionalidad, entrada, esperado, fn) {
 }
 
 (async () => {
+  await inicializar({ silencioso: true });
   await caso('CP-001', 'CU02 Consultar línea (RF07, RF09, RF10)', 'Buscar "35" y abrir su detalle',
     'Muestra la línea 35 con rutas IDA/VUELTA, paradas ordenadas y horario semanal', async () => {
       anonimo();
@@ -213,7 +207,6 @@ async function caso(id, funcionalidad, entrada, esperado, fn) {
     });
 
   server.close();
-  try { fs.rmSync(tmp, { force: true }); } catch { /* el archivo temporal sigue abierto en Windows */ }
   let fallidas = 0;
   for (const r of resultados) {
     if (r.estado === 'FALLIDA') fallidas++;

@@ -5,8 +5,8 @@ const { AppError } = require('../utils/errors');
 
 const sesiones = new Map(); // token -> { id, nombre, email, rol }
 
-function login(email, password) {
-  const u = usuarios.porEmail(String(email || '').trim().toLowerCase());
+async function login(email, password) {
+  const u = await usuarios.porEmail(String(email || '').trim().toLowerCase());
   if (!u || !verifyPassword(String(password || ''), u.password_hash)) {
     throw new AppError('Credenciales inválidas', 401);
   }

@@ -1,23 +1,21 @@
-const { db } = require('../config/db');
-
-const AHORA = "datetime('now','localtime')";
+const { q } = require('../config/db');
 
 module.exports = {
-  buscar(q, soloActivas) {
-    const like = `%${q || ''}%`;
-    return db.prepare(`SELECT * FROM linea
+  buscar(texto, soloActivas) {
+    const like = `%${texto || ''}%`;
+    return q(`SELECT * FROM linea
       WHERE (numero LIKE ? OR nombre LIKE ?) ${soloActivas ? "AND estado = 'ACTIVA'" : ''}
-      ORDER BY CAST(numero AS INTEGER), numero`).all(like, like);
+      ORDER BY CAST(numero AS UNSIGNED), numero`, [like, like]);
   },
-  porId: (id) => db.prepare('SELECT * FROM linea WHERE id = ?').get(id),
-  porNumero: (numero) => db.prepare('SELECT * FROM linea WHERE numero = ?').get(numero),
-  crear(l) {
-    const r = db.prepare('INSERT INTO linea (numero, nombre, operador, fuente, estado) VALUES (?, ?, ?, ?, ?)')
-      .run(l.numero, l.nombre, l.operador, l.fuente, l.estado);
-    return Number(r.lastInsertRowid);
+  porId: async (id) => (await q('SELECT * FROM linea WHERE id = ?', [id]))[0],
+  porNumero: async (numero) => (await q('SELECT * FROM linea WHERE numero = ?', [numero]))[0],
+  async crear(l) {
+    const r = await q('INSERT INTO linea (numero, nombre, operador, fuente, estado) VALUES (?, ?, ?, ?, ?)',
+      [l.numero, l.nombre, l.operador, l.fuente, l.estado]);
+    return r.insertId;
   },
-  actualizar: (id, l) => db.prepare(`UPDATE linea SET numero=?, nombre=?, operador=?, fuente=?, estado=?, actualizado_en=${AHORA} WHERE id=?`)
-    .run(l.numero, l.nombre, l.operador, l.fuente, l.estado, id),
-  tocar: (id) => db.prepare(`UPDATE linea SET actualizado_en=${AHORA} WHERE id=?`).run(id),
-  eliminar: (id) => db.prepare('DELETE FROM linea WHERE id = ?').run(id),
+  actualizar: (id, l) => q('UPDATE linea SET numero=?, nombre=?, operador=?, fuente=?, estado=?, actualizado_en=NOW() WHERE id=?',
+    [l.numero, l.nombre, l.operador, l.fuente, l.estado, id]),
+  tocar: (id) => q('UPDATE linea SET actualizado_en=NOW() WHERE id=?', [id]),
+  eliminar: (id) => q('DELETE FROM linea WHERE id = ?', [id]),
 };

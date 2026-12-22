@@ -1,3 +1,3 @@
 const planificador = require('../services/planificadorService');
 
-exports.planificar = (req, res) => res.json(planificador.planificar(req.query.origen, req.query.destino));
+exports.planificar = async (req, res) => res.json(await planificador.planificar(req.query.origen, req.query.destino));

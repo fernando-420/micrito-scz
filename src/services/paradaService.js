@@ -20,27 +20,27 @@ function validar(d) {
 
 const listar = (q) => paradas.listar(String(q || '').trim());
 
-function detalle(id, esAdmin) {
-  const p = paradas.porId(id);
+async function detalle(id, esAdmin) {
+  const p = await paradas.porId(id);
   if (!p) throw notFound('Parada');
-  return { ...p, lineas: paradas.lineasQuePasan(id, !esAdmin) };
+  return { ...p, lineas: await paradas.lineasQuePasan(id, !esAdmin) };
 }
 
-const crear = (d) => paradas.porId(paradas.crear(validar(d)));
+const crear = async (d) => paradas.porId(await paradas.crear(validar(d)));
 
-function actualizar(id, d) {
-  if (!paradas.porId(id)) throw notFound('Parada');
-  paradas.actualizar(id, validar(d));
+async function actualizar(id, d) {
+  if (!(await paradas.porId(id))) throw notFound('Parada');
+  await paradas.actualizar(id, validar(d));
   return paradas.porId(id);
 }
 
-function eliminar(id) {
-  if (!paradas.porId(id)) throw notFound('Parada');
-  if (paradas.usadaEnLineaActiva(id))                                                                   // RN-05
+async function eliminar(id) {
+  if (!(await paradas.porId(id))) throw notFound('Parada');
+  if (await paradas.usadaEnLineaActiva(id))                                                             // RN-05
     throw new AppError('No se puede eliminar: la parada pertenece a la ruta de una línea ACTIVA', 409);
-  transaction(() => {
-    paradas.quitarDeRutas(id); // solo quedan rutas de líneas inactivas
-    paradas.eliminar(id);
+  await transaction(async () => {
+    await paradas.quitarDeRutas(id); // solo quedan rutas de líneas inactivas
+    await paradas.eliminar(id);
   });
 }
 

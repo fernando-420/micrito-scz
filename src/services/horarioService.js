@@ -6,8 +6,8 @@ const { AppError, notFound } = require('../utils/errors');
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** RF25: reemplaza el horario semanal de una línea. */
-function reemplazar(lineaId, lista) {
-  if (!lineas.porId(lineaId)) throw notFound('Línea');
+async function reemplazar(lineaId, lista) {
+  if (!(await lineas.porId(lineaId))) throw notFound('Línea');
   if (!Array.isArray(lista) || lista.length === 0) throw new AppError('Debe enviar al menos un día de horario');
   const dias = new Set();
   const limpios = lista.map((h) => {
@@ -20,10 +20,10 @@ function reemplazar(lineaId, lista) {
     if (!Number.isInteger(frecuencia) || frecuencia <= 0) throw new AppError('La frecuencia debe ser un entero mayor a 0 (minutos)');
     return { dia, hora_inicio: h.hora_inicio, hora_fin: h.hora_fin, frecuencia_min: frecuencia };
   });
-  transaction(() => {
-    horarios.borrarDeLinea(lineaId);
-    limpios.forEach((h) => horarios.insertar(lineaId, h));
-    lineas.tocar(lineaId);
+  await transaction(async () => {
+    await horarios.borrarDeLinea(lineaId);
+    for (const h of limpios) await horarios.insertar(lineaId, h);
+    await lineas.tocar(lineaId);
   });
   return horarios.deLinea(lineaId);
 }

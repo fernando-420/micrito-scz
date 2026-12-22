@@ -70,10 +70,15 @@ JOIN ruta_parada rp ON rp.ruta_id = i.id
 WHERE i.sentido = 'IDA';
 
 -- Horario de lunes a domingo para las líneas activas
-WITH dias(dia) AS (VALUES (1),(2),(3),(4),(5),(6),(7)),
-     h(linea_id, inicio, fin, frec) AS (VALUES (1,'05:30','22:30',10),(2,'05:00','23:00',8),(3,'05:30','22:00',12),(4,'06:00','21:00',15),(5,'06:00','21:30',12))
 INSERT INTO horario (linea_id, dia, hora_inicio, hora_fin, frecuencia_min)
-SELECT h.linea_id, dias.dia, h.inicio, h.fin, h.frec FROM h CROSS JOIN dias;
+SELECT h.linea_id, dias.dia, h.inicio, h.fin, h.frec
+FROM (SELECT 1 AS linea_id, '05:30' AS inicio, '22:30' AS fin, 10 AS frec
+      UNION ALL SELECT 2, '05:00', '23:00', 8
+      UNION ALL SELECT 3, '05:30', '22:00', 12
+      UNION ALL SELECT 4, '06:00', '21:00', 15
+      UNION ALL SELECT 5, '06:00', '21:30', 12) h
+CROSS JOIN (SELECT 1 AS dia UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+            UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7) dias;
 
 INSERT INTO micro (placa, capacidad_maxima, estado, linea_id) VALUES
  ('1234-ABC', 40, 'ACTIVO', 2), ('2345-BCD', 40, 'ACTIVO', 2), ('3456-CDE', 35, 'ACTIVO', 1), ('4567-DEF', 35, 'MANTENIMIENTO', 3);

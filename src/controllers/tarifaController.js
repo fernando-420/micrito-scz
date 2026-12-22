@@ -1,7 +1,7 @@
 const tarifas = require('../services/tarifaService');
 
-exports.categorias = (_req, res) => res.json(tarifas.categorias());
+exports.categorias = async (_req, res) => res.json(await tarifas.categorias());
 // GET /tarifas -> todas las categorías; GET /tarifas?categoria=1 -> una sola
-exports.consultar = (req, res) => res.json(req.query.categoria ? tarifas.porCategoria(req.query.categoria) : tarifas.listar());
-exports.cargar = (req, res) => res.status(201).json(tarifas.cargar(req.usuario.id, req.body));
-exports.historial = (req, res) => res.json(tarifas.historial(req.params.categoria));
+exports.consultar = async (req, res) => res.json(req.query.categoria ? await tarifas.porCategoria(req.query.categoria) : await tarifas.listar());
+exports.cargar = async (req, res) => res.status(201).json(await tarifas.cargar(req.usuario.id, req.body));
+exports.historial = async (req, res) => res.json(await tarifas.historial(req.params.categoria));

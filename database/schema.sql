@@ -1,140 +1,153 @@
--- Esquema físico de MICRITO-SCZ (SQLite). Refleja el diagrama de clases del informe (Actividad 3).
--- Portable a PostgreSQL: AUTOINCREMENT -> SERIAL, datetime('now') -> NOW().
-PRAGMA foreign_keys = ON;
-
-DROP TABLE IF EXISTS reporte;
-DROP TABLE IF EXISTS micro;
-DROP TABLE IF EXISTS horario;
-DROP TABLE IF EXISTS ruta_parada;
-DROP TABLE IF EXISTS ruta;
-DROP TABLE IF EXISTS parada;
-DROP TABLE IF EXISTS linea;
-DROP TABLE IF EXISTS historial_tarifa;
-DROP TABLE IF EXISTS tarifa;
-DROP TABLE IF EXISTS categoria_pasajero;
-DROP TABLE IF EXISTS usuario;
+-- Esquema físico de MICRITO-SCZ (MySQL 8). Refleja el diagrama de clases del informe (Actividad 3).
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS reporte, micro, horario, ruta_parada, ruta, parada, linea, historial_tarifa, tarifa, categoria_pasajero, usuario;
+SET FOREIGN_KEY_CHECKS = 1;
 
 -- Clase Usuario (abstracta) y especializaciones Administrador / Revisor / Transportista (rol)
 CREATE TABLE usuario (
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  nombre        TEXT NOT NULL,
-  email         TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
-  rol           TEXT NOT NULL CHECK (rol IN ('ADMIN','REVISOR','TRANSPORTISTA')),
-  activo        INTEGER NOT NULL DEFAULT 1 CHECK (activo IN (0,1))
-);
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  nombre        VARCHAR(100) NOT NULL,
+  email         VARCHAR(120) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  rol           VARCHAR(15)  NOT NULL,
+  activo        TINYINT(1)   NOT NULL DEFAULT 1,
+  CONSTRAINT ck_usuario_rol CHECK (rol IN ('ADMIN','REVISOR','TRANSPORTISTA'))
+) ENGINE=InnoDB;
 
 CREATE TABLE categoria_pasajero (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  nombre      TEXT NOT NULL UNIQUE,
-  descripcion TEXT
-);
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  nombre      VARCHAR(80) NOT NULL UNIQUE,
+  descripcion VARCHAR(255)
+) ENGINE=InnoDB;
 
 -- Una tarifa vigente por categoría; cada cambio queda en historial_tarifa (RNF11)
 CREATE TABLE tarifa (
-  id             INTEGER PRIMARY KEY AUTOINCREMENT,
-  categoria_id   INTEGER NOT NULL UNIQUE REFERENCES categoria_pasajero(id) ON DELETE RESTRICT,
-  monto          REAL NOT NULL CHECK (monto >= 0),                               -- RN-04
-  vigente_desde  TEXT NOT NULL,                                                  -- 'YYYY-MM-DD'
-  norma_respaldo TEXT NOT NULL,
-  fuente         TEXT NOT NULL,
-  actualizado_en TEXT NOT NULL DEFAULT (datetime('now','localtime'))
-);
+  id             INT AUTO_INCREMENT PRIMARY KEY,
+  categoria_id   INT NOT NULL UNIQUE,
+  monto          DECIMAL(8,2) NOT NULL,
+  vigente_desde  DATE NOT NULL,
+  norma_respaldo VARCHAR(150) NOT NULL,
+  fuente         VARCHAR(150) NOT NULL,
+  actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_tarifa_categoria FOREIGN KEY (categoria_id) REFERENCES categoria_pasajero(id) ON DELETE RESTRICT,
+  CONSTRAINT ck_tarifa_monto CHECK (monto >= 0)                                          -- RN-04
+) ENGINE=InnoDB;
 
 CREATE TABLE historial_tarifa (
-  id             INTEGER PRIMARY KEY AUTOINCREMENT,
-  tarifa_id      INTEGER NOT NULL REFERENCES tarifa(id) ON DELETE CASCADE,
-  monto_anterior REAL,                                                           -- NULL en la primera carga
-  monto_nuevo    REAL NOT NULL,
-  usuario_id     INTEGER NOT NULL REFERENCES usuario(id),
-  fecha          TEXT NOT NULL DEFAULT (datetime('now','localtime'))
-);
+  id             INT AUTO_INCREMENT PRIMARY KEY,
+  tarifa_id      INT NOT NULL,
+  monto_anterior DECIMAL(8,2),                                                           -- NULL en la primera carga
+  monto_nuevo    DECIMAL(8,2) NOT NULL,
+  usuario_id     INT NOT NULL,
+  fecha          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_hist_tarifa  FOREIGN KEY (tarifa_id)  REFERENCES tarifa(id)  ON DELETE CASCADE,
+  CONSTRAINT fk_hist_usuario FOREIGN KEY (usuario_id) REFERENCES usuario(id)
+) ENGINE=InnoDB;
 
 CREATE TABLE linea (
-  id             INTEGER PRIMARY KEY AUTOINCREMENT,
-  numero         TEXT NOT NULL UNIQUE,                                           -- RN-01
-  nombre         TEXT NOT NULL,
-  operador       TEXT NOT NULL,
-  fuente         TEXT NOT NULL,
-  estado         TEXT NOT NULL DEFAULT 'INACTIVA' CHECK (estado IN ('ACTIVA','INACTIVA')),
-  actualizado_en TEXT NOT NULL DEFAULT (datetime('now','localtime'))
-);
+  id             INT AUTO_INCREMENT PRIMARY KEY,
+  numero         VARCHAR(10)  NOT NULL UNIQUE,                                           -- RN-01
+  nombre         VARCHAR(120) NOT NULL,
+  operador       VARCHAR(120) NOT NULL,
+  fuente         VARCHAR(150) NOT NULL,
+  estado         VARCHAR(10)  NOT NULL DEFAULT 'INACTIVA',
+  actualizado_en DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT ck_linea_estado CHECK (estado IN ('ACTIVA','INACTIVA'))
+) ENGINE=InnoDB;
 
 CREATE TABLE ruta (
-  id       INTEGER PRIMARY KEY AUTOINCREMENT,
-  linea_id INTEGER NOT NULL REFERENCES linea(id) ON DELETE CASCADE,
-  sentido  TEXT NOT NULL CHECK (sentido IN ('IDA','VUELTA')),
-  trazado  TEXT,                                                                 -- JSON [[lat,lng],...] opcional
-  UNIQUE (linea_id, sentido)
-);
+  id       INT AUTO_INCREMENT PRIMARY KEY,
+  linea_id INT NOT NULL,
+  sentido  VARCHAR(6) NOT NULL,
+  trazado  TEXT,                                                                         -- JSON [[lat,lng],...] opcional
+  CONSTRAINT fk_ruta_linea FOREIGN KEY (linea_id) REFERENCES linea(id) ON DELETE CASCADE,
+  CONSTRAINT uq_ruta UNIQUE (linea_id, sentido),
+  CONSTRAINT ck_ruta_sentido CHECK (sentido IN ('IDA','VUELTA'))
+) ENGINE=InnoDB;
 
 CREATE TABLE parada (
-  id       INTEGER PRIMARY KEY AUTOINCREMENT,
-  nombre   TEXT NOT NULL,
-  zona     TEXT NOT NULL,
-  latitud  REAL NOT NULL CHECK (latitud  BETWEEN -90  AND 90),                   -- RN-06
-  longitud REAL NOT NULL CHECK (longitud BETWEEN -180 AND 180),
-  tipo     TEXT NOT NULL DEFAULT 'REFERENCIAL' CHECK (tipo IN ('OFICIAL','REFERENCIAL'))
-);
+  id       INT AUTO_INCREMENT PRIMARY KEY,
+  nombre   VARCHAR(120) NOT NULL,
+  zona     VARCHAR(80)  NOT NULL,
+  latitud  DOUBLE NOT NULL,
+  longitud DOUBLE NOT NULL,
+  tipo     VARCHAR(11) NOT NULL DEFAULT 'REFERENCIAL',
+  CONSTRAINT ck_parada_lat  CHECK (latitud  BETWEEN -90  AND 90),                        -- RN-06
+  CONSTRAINT ck_parada_lng  CHECK (longitud BETWEEN -180 AND 180),
+  CONSTRAINT ck_parada_tipo CHECK (tipo IN ('OFICIAL','REFERENCIAL'))
+) ENGINE=InnoDB;
 
 -- Relación N:M ordenada entre Ruta y Parada
 CREATE TABLE ruta_parada (
-  id        INTEGER PRIMARY KEY AUTOINCREMENT,
-  ruta_id   INTEGER NOT NULL REFERENCES ruta(id)   ON DELETE CASCADE,
-  parada_id INTEGER NOT NULL REFERENCES parada(id) ON DELETE RESTRICT,           -- RN-05
-  orden     INTEGER NOT NULL CHECK (orden >= 1),
-  UNIQUE (ruta_id, orden),                                                       -- RN-03
-  UNIQUE (ruta_id, parada_id)
-);
+  id        INT AUTO_INCREMENT PRIMARY KEY,
+  ruta_id   INT NOT NULL,
+  parada_id INT NOT NULL,
+  orden     INT NOT NULL,
+  CONSTRAINT fk_rp_ruta   FOREIGN KEY (ruta_id)   REFERENCES ruta(id)   ON DELETE CASCADE,
+  CONSTRAINT fk_rp_parada FOREIGN KEY (parada_id) REFERENCES parada(id) ON DELETE RESTRICT,   -- RN-05
+  CONSTRAINT uq_rp_orden  UNIQUE (ruta_id, orden),                                       -- RN-03
+  CONSTRAINT uq_rp_parada UNIQUE (ruta_id, parada_id),
+  CONSTRAINT ck_rp_orden  CHECK (orden >= 1)
+) ENGINE=InnoDB;
 
 CREATE TABLE horario (
-  id             INTEGER PRIMARY KEY AUTOINCREMENT,
-  linea_id       INTEGER NOT NULL REFERENCES linea(id) ON DELETE CASCADE,
-  dia            INTEGER NOT NULL CHECK (dia BETWEEN 1 AND 7),                   -- 1=lunes ... 7=domingo
-  hora_inicio    TEXT NOT NULL,
-  hora_fin       TEXT NOT NULL,
-  frecuencia_min INTEGER NOT NULL CHECK (frecuencia_min > 0),
-  UNIQUE (linea_id, dia)
-);
+  id             INT AUTO_INCREMENT PRIMARY KEY,
+  linea_id       INT NOT NULL,
+  dia            TINYINT NOT NULL,                                                       -- 1=lunes ... 7=domingo
+  hora_inicio    VARCHAR(5) NOT NULL,
+  hora_fin       VARCHAR(5) NOT NULL,
+  frecuencia_min INT NOT NULL,
+  CONSTRAINT fk_horario_linea FOREIGN KEY (linea_id) REFERENCES linea(id) ON DELETE CASCADE,
+  CONSTRAINT uq_horario UNIQUE (linea_id, dia),
+  CONSTRAINT ck_horario_dia  CHECK (dia BETWEEN 1 AND 7),
+  CONSTRAINT ck_horario_frec CHECK (frecuencia_min > 0)
+) ENGINE=InnoDB;
 
 CREATE TABLE micro (
-  id               INTEGER PRIMARY KEY AUTOINCREMENT,
-  placa            TEXT NOT NULL UNIQUE,                                         -- RN-14
-  capacidad_maxima INTEGER NOT NULL CHECK (capacidad_maxima > 0),
-  estado           TEXT NOT NULL DEFAULT 'ACTIVO' CHECK (estado IN ('ACTIVO','INACTIVO','MANTENIMIENTO')),
-  linea_id         INTEGER REFERENCES linea(id) ON DELETE SET NULL
-);
+  id               INT AUTO_INCREMENT PRIMARY KEY,
+  placa            VARCHAR(15) NOT NULL UNIQUE,                                          -- RN-14
+  capacidad_maxima INT NOT NULL,
+  estado           VARCHAR(13) NOT NULL DEFAULT 'ACTIVO',
+  linea_id         INT NULL,
+  CONSTRAINT fk_micro_linea FOREIGN KEY (linea_id) REFERENCES linea(id) ON DELETE SET NULL,
+  CONSTRAINT ck_micro_cap    CHECK (capacidad_maxima > 0),
+  CONSTRAINT ck_micro_estado CHECK (estado IN ('ACTIVO','INACTIVO','MANTENIMIENTO'))
+) ENGINE=InnoDB;
 
 -- Clase Reporte (abstracta) con ReporteCobro e Incidente: tabla única con discriminador "tipo"
 CREATE TABLE reporte (
-  id             INTEGER PRIMARY KEY AUTOINCREMENT,
-  codigo         TEXT NOT NULL UNIQUE,                                           -- código de seguimiento
-  tipo           TEXT NOT NULL CHECK (tipo IN ('COBRO','INCIDENTE')),
-  linea_id       INTEGER NOT NULL REFERENCES linea(id) ON DELETE CASCADE,
-  fecha_suceso   TEXT NOT NULL,
-  descripcion    TEXT NOT NULL,
-  contacto       TEXT,                                                           -- opcional, nunca se publica (RNF13)
-  estado         TEXT NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE','VERIFICADO','RECHAZADO')),
-  observacion    TEXT,
-  revisado_por   INTEGER REFERENCES usuario(id),
-  fecha_revision TEXT,
-  fecha_registro TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+  id             INT AUTO_INCREMENT PRIMARY KEY,
+  codigo         VARCHAR(20) NOT NULL UNIQUE,                                            -- código de seguimiento
+  tipo           VARCHAR(10) NOT NULL,
+  linea_id       INT NOT NULL,
+  fecha_suceso   DATE NOT NULL,
+  descripcion    VARCHAR(500) NOT NULL,
+  contacto       VARCHAR(100),                                                           -- opcional, nunca se publica (RNF13)
+  estado         VARCHAR(10) NOT NULL DEFAULT 'PENDIENTE',
+  observacion    VARCHAR(500),
+  revisado_por   INT NULL,
+  fecha_revision DATETIME NULL,
+  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   -- ReporteCobro
-  hora_cobro     TEXT,
-  monto_cobrado  REAL CHECK (monto_cobrado IS NULL OR monto_cobrado >= 0),
-  categoria_id   INTEGER REFERENCES categoria_pasajero(id),
+  hora_cobro     VARCHAR(5),
+  monto_cobrado  DECIMAL(8,2),
+  categoria_id   INT NULL,
   -- Incidente
-  tipo_incidente TEXT CHECK (tipo_incidente IS NULL OR tipo_incidente IN ('ACCIDENTE','ROBO','ACOSO','DESVIO','MALTRATO','OTRO')),
-  lugar          TEXT,
-  CHECK (
+  tipo_incidente VARCHAR(10),
+  lugar          VARCHAR(150),
+  CONSTRAINT fk_rep_linea     FOREIGN KEY (linea_id)     REFERENCES linea(id) ON DELETE CASCADE,
+  CONSTRAINT fk_rep_revisor   FOREIGN KEY (revisado_por) REFERENCES usuario(id),
+  CONSTRAINT fk_rep_categoria FOREIGN KEY (categoria_id) REFERENCES categoria_pasajero(id),
+  CONSTRAINT ck_rep_tipo   CHECK (tipo IN ('COBRO','INCIDENTE')),
+  CONSTRAINT ck_rep_estado CHECK (estado IN ('PENDIENTE','VERIFICADO','RECHAZADO')),
+  CONSTRAINT ck_rep_monto  CHECK (monto_cobrado IS NULL OR monto_cobrado >= 0),
+  CONSTRAINT ck_rep_tinc   CHECK (tipo_incidente IS NULL OR tipo_incidente IN ('ACCIDENTE','ROBO','ACOSO','DESVIO','MALTRATO','OTRO')),
+  CONSTRAINT ck_rep_campos CHECK (
     (tipo = 'COBRO'     AND monto_cobrado IS NOT NULL AND hora_cobro IS NOT NULL) OR
-    (tipo = 'INCIDENTE' AND tipo_incidente IS NOT NULL)
-  ),
-  CHECK (estado = 'PENDIENTE' OR (observacion IS NOT NULL AND revisado_por IS NOT NULL))   -- RN-08
-);
+    (tipo = 'INCIDENTE' AND tipo_incidente IS NOT NULL)),
+  CONSTRAINT ck_rep_revision CHECK (estado = 'PENDIENTE' OR (observacion IS NOT NULL AND revisado_por IS NOT NULL))  -- RN-08
+) ENGINE=InnoDB;
 
-CREATE INDEX idx_linea_numero       ON linea(numero);
-CREATE INDEX idx_ruta_parada_ruta   ON ruta_parada(ruta_id, orden);
 CREATE INDEX idx_ruta_parada_parada ON ruta_parada(parada_id);
 CREATE INDEX idx_reporte_estado     ON reporte(estado, tipo);
 CREATE INDEX idx_reporte_linea      ON reporte(linea_id);

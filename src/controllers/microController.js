@@ -1,4 +1,4 @@
 const micros = require('../services/microService');
 
-exports.listar = (_req, res) => res.json(micros.listar());
-exports.crear = (req, res) => res.status(201).json(micros.crear(req.body));
+exports.listar = async (_req, res) => res.json(await micros.listar());
+exports.crear = async (req, res) => res.status(201).json(await micros.crear(req.body));

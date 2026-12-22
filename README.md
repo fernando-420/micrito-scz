@@ -6,16 +6,33 @@ Sistema de información para consultar tarifas, recorridos, paradas, horarios e 
 **Repositorio:** https://github.com/fernando-420/micrito-scz *(crear y publicar, ver abajo)*
 
 ## Requisitos
-- Node.js 22.13 o superior (se usa el módulo SQLite incluido en Node, no hay que instalar un servidor de base de datos).
+- Node.js 22 o superior.
+- MySQL Server 8.4 (`winget install --id Oracle.MySQL -e`).
 - Git.
 
 ## Instalación y ejecución
 ```powershell
 npm install
-npm run db:init     # crea database/micrito.db (esquema + datos de prueba + usuarios)
+powershell -File scripts\mysql-start.ps1                       # inicia MySQL (si no está corriendo)
+& "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -u root < database\mysql-setup.sql   # una sola vez: crea BD y usuario
+npm run db:init     # crea las tablas, los usuarios y los datos de prueba en MySQL
 npm start           # http://localhost:3000
-npm test            # 20 casos de prueba funcionales con sus resultados
+npm test            # 20 casos de prueba funcionales (usa la base micrito_scz_test)
 ```
+
+### Base de datos (MySQL)
+| Dato | Valor |
+|---|---|
+| Base | `micrito_scz` (pruebas: `micrito_scz_test`) |
+| Usuario / clave de la aplicación | `micrito` / `micrito123` |
+| Usuario root (solo desarrollo local) | `root` / `root123` |
+| Datos de MySQL | `C:\Users\Usuario\mysql-micrito\data` |
+
+Consola de MySQL:
+```powershell
+& "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -u micrito -pmicrito123 micrito_scz
+```
+Dentro: `SHOW TABLES;`, `SELECT * FROM linea;`, `DESCRIBE reporte;`
 - Sitio público: http://localhost:3000
 - Panel del personal: http://localhost:3000/panel.html
 
@@ -38,7 +55,7 @@ tests/run-tests.js      Casos de prueba (caja negra) contra la API
 ```
 
 ## Base de datos
-Tablas: `usuario`, `categoria_pasajero`, `tarifa`, `historial_tarifa`, `linea`, `ruta`, `parada`, `ruta_parada`, `horario`, `micro`, `reporte` (Reporte abstracto con ReporteCobro e Incidente en una tabla con discriminador `tipo`). El SQL es estándar y se migra a PostgreSQL/MySQL cambiando `AUTOINCREMENT` y las funciones de fecha.
+Tablas: `usuario`, `categoria_pasajero`, `tarifa`, `historial_tarifa`, `linea`, `ruta`, `parada`, `ruta_parada`, `horario`, `micro`, `reporte` (Reporte abstracto con ReporteCobro e Incidente en una tabla con discriminador `tipo`). Motor: MySQL 8.4 (InnoDB) con claves foráneas, restricciones UNIQUE y CHECK que respaldan las reglas de negocio.
 
 ## Reglas de negocio implementadas
 | Código | Regla |

@@ -1,12 +1,14 @@
 const express = require('express');
 const { requiereRol } = require('../middlewares/auth');
-const auth = require('../controllers/authController');
-const linea = require('../controllers/lineaController');
-const parada = require('../controllers/paradaController');
-const plan = require('../controllers/planificadorController');
-const tarifa = require('../controllers/tarifaController');
-const micro = require('../controllers/microController');
-const reporte = require('../controllers/reporteController');
+// Los controladores son async: se envuelven para que cualquier error llegue al manejador de errores
+const wrap = (mod) => Object.fromEntries(Object.entries(mod).map(([k, fn]) => [k, (req, res, next) => fn(req, res).catch(next)]));
+const auth = wrap(require('../controllers/authController'));
+const linea = wrap(require('../controllers/lineaController'));
+const parada = wrap(require('../controllers/paradaController'));
+const plan = wrap(require('../controllers/planificadorController'));
+const tarifa = wrap(require('../controllers/tarifaController'));
+const micro = wrap(require('../controllers/microController'));
+const reporte = wrap(require('../controllers/reporteController'));
 
 const router = express.Router();
 const admin = requiereRol('ADMIN');

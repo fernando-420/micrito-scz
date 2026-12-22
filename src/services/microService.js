@@ -5,7 +5,7 @@ const { AppError, notFound } = require('../utils/errors');
 const listar = () => micros.listar();
 
 /** RF13 / CU10: registra un micro con su capacidad máxima (RN-14). */
-function crear(d) {
+async function crear(d) {
   const placa = String(d.placa ?? '').trim().toUpperCase();
   const capacidad = Number(d.capacidad_maxima);
   const estado = d.estado || 'ACTIVO';
@@ -14,11 +14,11 @@ function crear(d) {
   if (!['ACTIVO', 'INACTIVO', 'MANTENIMIENTO'].includes(estado)) throw new AppError('Estado de micro inválido');
   let linea_id = null;
   if (d.linea_id !== undefined && d.linea_id !== null && d.linea_id !== '') {
-    if (!lineas.porId(Number(d.linea_id))) throw notFound('Línea');
+    if (!(await lineas.porId(Number(d.linea_id)))) throw notFound('Línea');
     linea_id = Number(d.linea_id);
   }
-  if (micros.porPlaca(placa)) throw new AppError(`Ya existe un micro con la placa ${placa}`, 409);
-  return micros.porId(micros.crear({ placa, capacidad_maxima: capacidad, estado, linea_id }));
+  if (await micros.porPlaca(placa)) throw new AppError(`Ya existe un micro con la placa ${placa}`, 409);
+  return micros.porId(await micros.crear({ placa, capacidad_maxima: capacidad, estado, linea_id }));
 }
 
 module.exports = { listar, crear };

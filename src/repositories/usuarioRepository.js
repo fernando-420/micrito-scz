@@ -1,5 +1,5 @@
-const { db } = require('../config/db');
+const { q } = require('../config/db');
 
 module.exports = {
-  porEmail: (email) => db.prepare('SELECT * FROM usuario WHERE email = ?').get(email),
+  porEmail: async (email) => (await q('SELECT * FROM usuario WHERE email = ? AND activo = 1', [email]))[0],
 };
