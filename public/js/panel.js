@@ -183,11 +183,25 @@ async function paradas() {
 /* ---------- CU09: tarifas ---------- */
 async function tarifas() {
   const ts = await api('GET', '/tarifas');
-  app.innerHTML = `<div class="row pagehead"><div><h1>Tarifas</h1><p class="sub">Cada cambio se guarda con usuario, fecha, valor anterior y nuevo.</p></div></div>
+  app.innerHTML = `<div class="row pagehead"><div><h1>Tarifas</h1><p class="sub">Cada cambio se guarda con usuario, fecha, valor anterior y nuevo.</p></div><button id="nuevaCat">+ Nueva categoría y tarifa</button></div>
     <table><thead><tr><th>Categoría</th><th>Monto</th><th>Vigente desde</th><th>Norma / fuente</th><th></th></tr></thead><tbody>
     ${ts.map((t) => `<tr><td>${esc(t.categoria)}</td><td>${t.monto == null ? '<span class="pill warn">Sin tarifa</span>' : bs(t.monto)}</td><td>${esc(t.vigente_desde || '—')}</td>
       <td class="meta">${esc(t.norma_respaldo || '')}${t.fuente ? '<br>' + esc(t.fuente) : ''}</td>
       <td class="actions"><button class="sm" data-c="${t.categoria_id}">${t.monto == null ? 'Cargar' : 'Actualizar'}</button><button class="sec sm" data-h="${t.categoria_id}">Historial</button></td></tr>`).join('')}</tbody></table>`;
+  $('#nuevaCat').addEventListener('click', () => {
+    const d = modal(`<form><h2 style="margin-top:0">Nueva categoría de pasajero y su tarifa</h2>
+      <div class="row"><div class="field" style="flex:2"><label>Nombre de la categoría *</label><input name="nombre" maxlength="80" placeholder="Ej.: Niño menor de 5 años" required></div>
+      <div class="field"><label>Descripción</label><input name="descripcion" maxlength="255" placeholder="Ej.: Con acompañante"></div></div>
+      <div class="row" style="margin-top:10px"><div class="field"><label>Monto (Bs) *</label><input name="monto" type="number" min="0" step="0.01" required></div>
+      <div class="field"><label>Vigente desde *</label><input name="vigente_desde" type="date" value="${new Date().toISOString().slice(0, 10)}" required></div></div>
+      <div class="row" style="margin-top:10px"><div class="field"><label>Norma de respaldo *</label><input name="norma_respaldo" placeholder="Ej.: Ley Autonómica Municipal N.º 1913" required></div>
+      <div class="field"><label>Fuente *</label><input name="fuente" placeholder="Ej.: Concejo Municipal de Santa Cruz de la Sierra" required></div></div>
+      <div class="out"></div><div class="actions" style="margin-top:12px"><button>Guardar</button><button type="button" class="sec" data-cerrar>Cancelar</button></div></form>`);
+    enviar(d, async (v) => {
+      const cat = await api('POST', '/categorias', { nombre: v.nombre, descripcion: v.descripcion });
+      return api('POST', '/tarifas', { categoria_id: cat.id, monto: v.monto, vigente_desde: v.vigente_desde, norma_respaldo: v.norma_respaldo, fuente: v.fuente });
+    });
+  });
   $$('[data-c]').forEach((b) => b.addEventListener('click', () => formTarifa(ts.find((t) => t.categoria_id == b.dataset.c))));
   $$('[data-h]').forEach((b) => b.addEventListener('click', async () => {
     const h = await api('GET', `/tarifas/${b.dataset.h}/historial`);

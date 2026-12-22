@@ -206,6 +206,18 @@ async function caso(id, funcionalidad, entrada, esperado, fn) {
       return { ok: r.data.length === 0, obtenido: `${r.data.length} resultado(s)` };
     });
 
+  await caso('CP-021', 'Admin crea categoría con tarifa; nombre repetido y sin sesión se rechazan', 'POST /categorias "Niño menor de 5" + POST /tarifas Bs 0; repetir nombre; sin sesión',
+    '201 + tarifa Bs 0; 409 al repetir; 401/403 sin sesión', async () => {
+      anonimo();
+      const sin = await api('POST', '/categorias', { nombre: 'Categoría X' });
+      await entrar('admin@micrito.local', 'admin123');
+      const c = await api('POST', '/categorias', { nombre: 'Niño menor de 5', descripcion: 'Con acompañante' });
+      const t = await api('POST', '/tarifas', { categoria_id: c.data.id, monto: 0, vigente_desde: '2026-10-05', norma_respaldo: 'Ley Autonómica Municipal N.º 1913', fuente: 'Concejo Municipal' });
+      const dup = await api('POST', '/categorias', { nombre: 'niño menor de 5' });
+      const ok = [401, 403].includes(sin.status) && c.status === 201 && t.status === 201 && t.data.monto === 0 && dup.status === 409;
+      return { ok, obtenido: `sin sesión ${sin.status}; crear ${c.status}; tarifa ${t.status} (Bs ${t.data.monto}); duplicado ${dup.status}` };
+    });
+
   server.close();
   let fallidas = 0;
   for (const r of resultados) {

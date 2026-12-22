@@ -44,9 +44,18 @@ async function cargar(usuarioId, datos) {
   return porCategoria(cat.id);
 }
 
+/** Alta de una categoría de pasajero (sin tarifa hasta que se cargue). Nombre único. */
+async function crearCategoria({ nombre, descripcion }) {
+  const n = String(nombre ?? '').trim();
+  if (n.length < 3 || n.length > 80) throw new AppError('El nombre de la categoría debe tener entre 3 y 80 caracteres');
+  const desc = String(descripcion ?? '').trim().slice(0, 255) || null;
+  if (await tarifas.categoriaPorNombre(n)) throw new AppError(`Ya existe la categoría "${n}"`, 409);
+  return tarifas.categoriaPorId(await tarifas.crearCategoria(n, desc));
+}
+
 async function historial(categoriaId) {
   if (!(await tarifas.categoriaPorId(Number(categoriaId)))) throw notFound('Categoría');
   return tarifas.historial(Number(categoriaId));
 }
 
-module.exports = { categorias, listar, porCategoria, cargar, historial };
+module.exports = { categorias, crearCategoria, listar, porCategoria, cargar, historial };

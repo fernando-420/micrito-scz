@@ -41,6 +41,7 @@ router.delete('/ruta-paradas/:id', admin, linea.quitarParada);
 router.post('/paradas', admin, parada.crear);
 router.put('/paradas/:id', admin, parada.actualizar);
 router.delete('/paradas/:id', admin, parada.eliminar);
+router.post('/categorias', admin, tarifa.crearCategoria);
 router.post('/tarifas', admin, tarifa.cargar);
 router.get('/tarifas/:categoria/historial', admin, tarifa.historial);
 router.get('/micros', admin, micro.listar);

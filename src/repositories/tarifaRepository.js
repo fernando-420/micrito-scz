@@ -2,6 +2,8 @@ const { q } = require('../config/db');
 
 module.exports = {
   categorias: () => q('SELECT * FROM categoria_pasajero ORDER BY id'),
+  categoriaPorNombre: async (nombre) => (await q('SELECT * FROM categoria_pasajero WHERE LOWER(nombre) = LOWER(?)', [nombre]))[0],
+  crearCategoria: async (nombre, descripcion) => (await q('INSERT INTO categoria_pasajero (nombre, descripcion) VALUES (?, ?)', [nombre, descripcion])).insertId,
   categoriaPorId: async (id) => (await q('SELECT * FROM categoria_pasajero WHERE id = ?', [id]))[0],
   /** Todas las categorías con su tarifa (monto NULL si no hay tarifa registrada). */
   listar: () => q(`
