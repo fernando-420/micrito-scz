@@ -172,7 +172,7 @@ function formLinea(l) {
 
 async function rutaYHorario(id) {
   const [l, todas] = await Promise.all([api('GET', '/lineas/' + id), api('GET', '/paradas')]);
-  let sentido = 'IDA';
+  let sentido = 'IDA', mapaRuta = null;
   const d = modal(`<h2 style="margin-top:0">Línea ${esc(l.numero)} · ruta y horario</h2><div id="rh"></div><p><button class="sec" data-cerrar>Cerrar</button></p>`);
   d.addEventListener('close', recargar);
   const pintar = async () => {
@@ -184,9 +184,12 @@ async function rutaYHorario(id) {
       <table><thead><tr><th>Orden</th><th>Parada</th><th>Tipo</th><th></th></tr></thead><tbody>
       ${ps.map((p) => `<tr><td>${p.orden}</td><td>${esc(p.nombre)}</td><td>${esc(p.tipo)}</td><td><button class="danger sm" data-q="${p.id}">Quitar</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sin paradas en este sentido.</td></tr>'}
       </tbody></table>
-      <form id="addp" class="row" style="margin-top:10px"><div class="field" style="flex:3"><label>Agregar parada</label><select name="parada_id" required><option value="">Selecciona…</option>
-        ${todas.map((p) => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></div>
-        <div class="field"><label>Orden (opcional)</label><input name="orden" type="number" min="1"></div><button>Agregar</button></form>
+      <h3 style="margin:14px 0 4px">Agregar paradas a la ruta de ${sentido === 'IDA' ? 'ida' : 'vuelta'}</h3>
+      <p class="meta" style="margin:0 0 6px">Toca una parada del mapa y pulsa «Agregar al final»: se suma después de la última. Repite hasta completar el recorrido.</p>
+      <div id="mapaRuta" class="mapa-pick" style="height:300px"></div>
+      <form id="addp" class="row" style="margin-top:10px"><div class="field" style="flex:3"><label>…o elígela de la lista</label><select name="parada_id" required><option value="">Selecciona…</option>
+        ${todas.filter((p) => !ps.some((q) => q.parada_id === p.id)).map((p) => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></div>
+        <div class="field"><label>Posición <small>(vacío = al final)</small></label><input name="orden" type="number" min="1" placeholder="Al final"></div><button>Agregar</button></form>
       <div class="out" id="out1"></div>
       <h2>Horario semanal</h2><form id="horf"><table><thead><tr><th>Día</th><th>Inicio</th><th>Fin</th><th>Cada (min)</th></tr></thead><tbody>
       ${[1, 2, 3, 4, 5, 6, 7].map((n) => `<tr><td>${DIAS[n]}</td><td><input type="time" name="i${n}" value="${esc(hs[n]?.hora_inicio || '06:00')}"></td><td><input type="time" name="f${n}" value="${esc(hs[n]?.hora_fin || '21:00')}"></td><td><input type="number" min="1" name="q${n}" value="${esc(hs[n]?.frecuencia_min || 15)}"></td></tr>`).join('')}
@@ -195,6 +198,27 @@ async function rutaYHorario(id) {
     $$('[data-q]', d).forEach((b) => b.addEventListener('click', async () => {
       try { await api('DELETE', '/ruta-paradas/' + b.dataset.q); pintar(); } catch (e) { $('#out1', d).innerHTML = msg(e.message); }
     }));
+    if (mapaRuta) { mapaRuta.remove(); mapaRuta = null; }
+    if (typeof L !== 'undefined' && $('#mapaRuta', d)) {
+      const enRuta = new Set(ps.map((p) => p.parada_id));
+      mapaRuta = L.map($('#mapaRuta', d)).setView([-17.7833, -63.1821], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapaRuta);
+      const puntos = [];
+      todas.forEach((p) => {
+        const ya = enRuta.has(p.id), pos = ps.find((q) => q.parada_id === p.id);
+        const m = ya
+          ? L.marker([p.latitud, p.longitud], { icon: L.divIcon({ className: '', html: `<span class="pin-n">${pos.orden}</span>`, iconSize: [26, 26] }) })
+          : L.circleMarker([p.latitud, p.longitud], { radius: 8, color: '#0a4a3c', fillColor: '#f39c12', fillOpacity: .95, weight: 2 });
+        m.addTo(mapaRuta).bindPopup(`<b>${esc(p.nombre)}</b><br>${esc(p.zona)}<br>${ya ? 'Ya está en la ruta (n.º ' + pos.orden + ')' : `<button type="button" class="sm" data-add="${p.id}">Agregar al final</button>`}`);
+        if (ya) puntos[pos.orden] = [p.latitud, p.longitud];
+      });
+      const trazo = puntos.filter(Boolean);
+      if (trazo.length > 1) L.polyline(trazo, { color: '#1d9a5b', weight: 4, dashArray: '6 6' }).addTo(mapaRuta);
+      if (trazo.length) mapaRuta.fitBounds(trazo, { padding: [30, 30], maxZoom: 15 });
+      mapaRuta.on('popupopen', (e) => { const bt = e.popup.getElement().querySelector('[data-add]'); if (bt) bt.addEventListener('click', async () => {
+        try { await api('POST', `/lineas/${id}/paradas`, { parada_id: bt.dataset.add, sentido }); pintar(); } catch (er) { $('#out1', d).innerHTML = msg(er.message); } }); });
+      setTimeout(() => mapaRuta && mapaRuta.invalidateSize(), 150);
+    }
     $('#addp', d).addEventListener('submit', async (ev) => {
       ev.preventDefault();
       try { await api('POST', `/lineas/${id}/paradas`, { ...formData(ev.target), sentido }); pintar(); } catch (e) { $('#out1', d).innerHTML = msg(e.message); }
