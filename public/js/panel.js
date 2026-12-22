@@ -171,7 +171,8 @@ function formLinea(l) {
 }
 
 async function rutaYHorario(id) {
-  const [l, todas] = await Promise.all([api('GET', '/lineas/' + id), api('GET', '/paradas')]);
+  const [l, todasInicial] = await Promise.all([api('GET', '/lineas/' + id), api('GET', '/paradas')]);
+  let todas = todasInicial;
   let sentido = 'IDA', mapaRuta = null;
   const d = modal(`<h2 style="margin-top:0">Línea ${esc(l.numero)} · ruta y horario</h2><div id="rh"></div><p><button class="sec" data-cerrar>Cerrar</button></p>`);
   d.addEventListener('close', recargar);
@@ -185,9 +186,9 @@ async function rutaYHorario(id) {
       ${ps.map((p) => `<tr><td>${p.orden}</td><td>${esc(p.nombre)}</td><td>${esc(p.tipo)}</td><td><button class="danger sm" data-q="${p.id}">Quitar</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sin paradas en este sentido.</td></tr>'}
       </tbody></table>
       <h3 style="margin:14px 0 4px">Agregar paradas a la ruta de ${sentido === 'IDA' ? 'ida' : 'vuelta'}</h3>
-      <p class="meta" style="margin:0 0 6px">Toca una parada del mapa y pulsa «Agregar al final»: se suma después de la última. Repite hasta completar el recorrido.</p>
+      <p class="meta" style="margin:0 0 6px"><b>Toca un lugar vacío del mapa</b> para crear una parada nueva ahí (nombre y zona) y se agrega al final de la ruta. Si tocas una parada naranja que ya existe, puedes agregarla también. Repite hasta completar el recorrido.</p>
       <div id="mapaRuta" class="mapa-pick" style="height:300px"></div>
-      <form id="addp" class="row" style="margin-top:10px"><div class="field" style="flex:3"><label>…o elígela de la lista</label><select name="parada_id" required><option value="">Selecciona…</option>
+      <form id="addp" class="row" style="margin-top:10px"><div class="field" style="flex:3"><label>…o elige una existente de la lista</label><select name="parada_id" required><option value="">Selecciona…</option>
         ${todas.filter((p) => !ps.some((q) => q.parada_id === p.id)).map((p) => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></div>
         <div class="field"><label>Posición <small>(vacío = al final)</small></label><input name="orden" type="number" min="1" placeholder="Al final"></div><button>Agregar</button></form>
       <div class="out" id="out1"></div>
@@ -217,6 +218,27 @@ async function rutaYHorario(id) {
       if (trazo.length) mapaRuta.fitBounds(trazo, { padding: [30, 30], maxZoom: 15 });
       mapaRuta.on('popupopen', (e) => { const bt = e.popup.getElement().querySelector('[data-add]'); if (bt) bt.addEventListener('click', async () => {
         try { await api('POST', `/lineas/${id}/paradas`, { parada_id: bt.dataset.add, sentido }); pintar(); } catch (er) { $('#out1', d).innerHTML = msg(er.message); } }); });
+      // Tocar un lugar vacío del mapa crea una parada NUEVA ahí y la agrega al final de esta ruta.
+      mapaRuta.on('click', (e) => {
+        const { lat, lng } = e.latlng;
+        L.popup({ minWidth: 220 }).setLatLng(e.latlng).setContent(`<form class="nueva-p"><b>Nueva parada aquí</b>
+          <input name="nombre" placeholder="Nombre (ej.: Av. Banzer y 4.º anillo)" required style="width:100%;margin:6px 0">
+          <input name="zona" placeholder="Zona (ej.: Norte)" required style="width:100%;margin-bottom:6px">
+          <div class="meta" style="margin-bottom:6px">${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
+          <button class="sm">Crear y agregar a la ruta</button><div class="np-out"></div></form>`).openOn(mapaRuta);
+        const fm = document.querySelector('.leaflet-popup form.nueva-p');
+        fm.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const v = formData(fm);
+          try {
+            const p = await api('POST', '/paradas', { nombre: v.nombre, zona: v.zona, latitud: lat, longitud: lng, tipo: 'REFERENCIAL' });
+            await api('POST', `/lineas/${id}/paradas`, { parada_id: p.id, sentido });
+            todas = await api('GET', '/paradas');
+            pintar();
+          } catch (er) { fm.querySelector('.np-out').innerHTML = msg(er.message); }
+        });
+        fm.querySelector('input').focus();
+      });
       setTimeout(() => mapaRuta && mapaRuta.invalidateSize(), 150);
     }
     $('#addp', d).addEventListener('submit', async (ev) => {
