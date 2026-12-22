@@ -1,7 +1,7 @@
 const { db } = require('../config/db');
 
 module.exports = {
-  deLinea: (lineaId) => db.prepare('SELECT * FROM ruta WHERE linea_id = ? ORDER BY sentido DESC').all(lineaId), // IDA, VUELTA
+  deLinea: (lineaId) => db.prepare('SELECT * FROM ruta WHERE linea_id = ? ORDER BY sentido ASC').all(lineaId), // IDA, VUELTA
   paradasDeRuta: (rutaId) => db.prepare(`
     SELECT rp.id, rp.orden, p.id AS parada_id, p.nombre, p.zona, p.latitud, p.longitud, p.tipo
     FROM ruta_parada rp JOIN parada p ON p.id = rp.parada_id WHERE rp.ruta_id = ? ORDER BY rp.orden`).all(rutaId),
