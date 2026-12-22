@@ -148,7 +148,7 @@ const accion = async (fn) => { try { await fn(); recargar(); } catch (e) { alert
 async function lineas() {
   const ls = await api('GET', '/lineas');
   app.innerHTML = `<div class="row pagehead"><div><h1>Líneas</h1><p class="sub">Registra líneas, su ruta con paradas y su horario semanal.</p></div><button id="nueva">${ICO.mas}Nueva línea</button></div>
-    <table><thead><tr><th>N.º</th><th>Nombre</th><th>Operador</th><th>Estado</th><th>Actualizado</th><th></th></tr></thead><tbody>
+    <table><thead><tr><th>N.º</th><th>Parada central y zonas</th><th>Operador</th><th>Estado</th><th>Actualizado</th><th></th></tr></thead><tbody>
     ${ls.map((l) => `<tr class="est-${l.estado}"><td><strong>${esc(l.numero)}</strong></td><td>${esc(l.nombre)}</td><td>${esc(l.operador)}</td><td>${pillEstado(l.estado)}</td><td class="meta">${esc(l.actualizado_en)}</td>
       <td class="actions"><button class="sec sm" data-e="${l.id}">${ICO.editar}Editar</button><button class="sec sm" data-r="${l.id}">${ICO.ruta}Ruta</button><button class="danger sm" data-x="${l.id}">${ICO.borrar}Eliminar</button></td></tr>`).join('')}
     </tbody></table><div class="tabla-pie"><span class="ic-i">i</span>Mostrando ${ls.length} registro(s)</div>`;
@@ -161,7 +161,7 @@ async function lineas() {
 function formLinea(l) {
   const d = modal(`<form><h2 style="margin-top:0">${l ? 'Editar' : 'Nueva'} línea</h2><div class="row">
     <div class="field"><label>Número *</label><input name="numero" value="${esc(l?.numero)}" required></div>
-    <div class="field" style="flex:3"><label>Nombre *</label><input name="nombre" value="${esc(l?.nombre)}" required></div></div>
+    <div class="field" style="flex:3"><label>Parada central y zonas *</label><input name="nombre" value="${esc(l?.nombre)}" placeholder="Ej.: Bimodal - Mutualista (Plan 3000, Abasto)" required></div></div>
     <div class="row" style="margin-top:10px"><div class="field"><label>Operador *</label><input name="operador" value="${esc(l?.operador)}" required></div>
     <div class="field"><label>Fuente del dato *</label><input name="fuente" value="${esc(l?.fuente)}" required></div>
     <div class="field"><label>Estado</label><select name="estado">${['INACTIVA', 'ACTIVA'].map((e) => `<option ${l?.estado === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div></div>
