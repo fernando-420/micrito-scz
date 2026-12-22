@@ -111,7 +111,8 @@ CREATE TABLE micro (
   estado           VARCHAR(13) NOT NULL DEFAULT 'ACTIVO',
   linea_id         INT NULL,
   CONSTRAINT fk_micro_linea FOREIGN KEY (linea_id) REFERENCES linea(id) ON DELETE SET NULL,
-  CONSTRAINT uq_micro_interno UNIQUE (linea_id, interno),                              -- RN-15: un interno por línea\n  CONSTRAINT ck_micro_cap    CHECK (capacidad_maxima > 0),
+  CONSTRAINT uq_micro_interno UNIQUE (linea_id, interno),                              -- RN-15: un interno por línea
+  CONSTRAINT ck_micro_cap    CHECK (capacidad_maxima > 0),
   CONSTRAINT ck_micro_estado CHECK (estado IN ('ACTIVO','INACTIVO','MANTENIMIENTO'))
 ) ENGINE=InnoDB;
 

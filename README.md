@@ -1,9 +1,9 @@
-# MICRITO-SCZ
+﻿# MICRITO-SCZ
 
 Sistema de información para consultar tarifas, recorridos, paradas, horarios e incidentes del transporte público (micros) de Santa Cruz de la Sierra, con un panel para mantener los datos y revisar reportes.
 
 **Autor:** Fernando Adriel Montero Casanova · Sistemas de Información I · Docente: Ing. Paul Mauricio Melgar Zabala
-**Repositorio:** https://github.com/fernando-420/micrito-scz *(crear y publicar, ver abajo)*
+**Repositorio:** https://github.com/fernando-420/micrito-scz
 
 ## Requisitos
 - Node.js 22 o superior.
@@ -17,7 +17,7 @@ powershell -File scripts\mysql-start.ps1                       # inicia MySQL (s
 & "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -u root < database\mysql-setup.sql   # una sola vez: crea BD y usuario
 npm run db:init     # crea las tablas, los usuarios y los datos de prueba en MySQL
 npm start           # http://localhost:3000
-npm test            # 20 casos de prueba funcionales (usa la base micrito_scz_test)
+npm test            # 25 casos de prueba funcionales (usa la base micrito_scz_test)
 ```
 
 ### Base de datos (MySQL)
@@ -76,13 +76,7 @@ Tablas: `usuario`, `categoria_pasajero`, `tarifa`, `historial_tarifa`, `linea`, 
 | RN-14 | La placa del micro es única y su capacidad mayor a 0 |
 | RN-15 | El interno (hasta 10 letras, números o guiones) es único dentro de su línea; en un reporte es opcional y, si coincide con un micro registrado de esa línea, el revisor ve su placa |
 
-## Subir a GitHub
-```powershell
-git remote add origin https://github.com/fernando-420/micrito-scz.git
-git push -u origin main
-```
-
-## Inicio de sesión con Google (opcional)
+## Documentación`r`n`r`nEl informe técnico final (PDF y DOCX, APA 7) está en `docs/informe/`, con los mockups en `docs/mockups/` y las capturas de evidencia en `docs/capturas/`.`r`n`r`n## Inicio de sesión con Google (opcional)
 
 El panel permite entrar con correo y contraseña. El botón **Continuar con Google** solo funciona si el servidor tiene un Client ID de Google:
 
@@ -91,3 +85,4 @@ El panel permite entrar con correo y contraseña. El botón **Continuar con Goog
 3. Solo entran las cuentas de Google cuyo correo **ya esté registrado** como administrador o revisor en la tabla `usuario`; cualquier otra recibe 403.
 
 Sin `GOOGLE_CLIENT_ID` el botón se muestra pero avisa que no está activado y el endpoint `POST /api/auth/google` responde 501.
+
