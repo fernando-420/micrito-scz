@@ -163,6 +163,18 @@ async function vistaPlanificar() {
     <div class="body"><strong>${esc(o.nombre)}</strong><div class="meta">Sentido ${o.sentido === 'IDA' ? 'ida' : 'vuelta'} · ${o.paradas_de_viaje} parada(s) de viaje · ${esc(o.operador)}</div>${extra}</div>
     <span class="arrow" aria-hidden="true">${ICON.arrow}</span></a>`;
 
+  /** Viaje con un transbordo explicado en pasos: sube en A, baja en la parada compartida, toma B hasta el destino. */
+  const tarjetaTransbordo = (t, destino) => `<div class="card" style="margin-bottom:10px;border-left:5px solid var(--accent)">
+    <strong>Transbordo en ${esc(t.transbordo.nombre)}</strong> <span class="pill">${t.paradas_total} parada(s) en total</span>
+    <ol class="stops" style="margin-top:10px">
+      <li><strong>${t.parada_abordaje ? `Camina ${metros(t.caminata_m)} hasta ${esc(t.parada_abordaje.nombre)} y t` : 'T'}oma la línea ${esc(t.tramo_a.numero)}</strong>
+        <div class="meta">${esc(t.tramo_a.nombre)} · ${t.tramo_a.paradas} parada(s) hasta ${esc(t.transbordo.nombre)}</div></li>
+      <li><strong>Bájate en ${esc(t.transbordo.nombre)} y toma la línea ${esc(t.tramo_b.numero)}</strong>
+        <div class="meta">${esc(t.tramo_b.nombre)} · ${t.tramo_b.paradas} parada(s) hasta ${esc(destino.nombre)}</div></li>
+      <li><strong>Llegas a ${esc(destino.nombre)}</strong></li>
+    </ol>
+    <div class="actions"><a class="btn sec sm" href="#/linea/${t.tramo_a.id}">Ver línea ${esc(t.tramo_a.numero)}</a><a class="btn sec sm" href="#/linea/${t.tramo_b.id}">Ver línea ${esc(t.tramo_b.numero)}</a></div></div>`;
+
   const pintarForm = () => {
     $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.m === modo));
     $('#res').innerHTML = '';
@@ -183,7 +195,9 @@ async function vistaPlanificar() {
       if (modo === 'paradas') {
         const r = await api('GET', `/planificar?origen=${$('#o').value}&destino=${$('#d').value}`);
         res.innerHTML = r.opciones.length ? r.opciones.map((o) => tarjetaOpcion(o)).join('')
-          : '<div class="empty">No hay líneas directas entre esas paradas. Prueba con otro origen o destino.</div>';
+          : r.transbordos.length
+            ? `<div class="msg ok">No hay una línea directa, pero puedes llegar con un transbordo:</div>${r.transbordos.map((t) => tarjetaTransbordo(t, r.destino)).join('')}`
+            : '<div class="empty">No hay líneas directas ni con un transbordo entre esas paradas. Prueba con otro origen o destino.</div>';
         return;
       }
       if (!$('#d').value) throw new Error('Selecciona tu destino');
@@ -193,6 +207,10 @@ async function vistaPlanificar() {
         .catch((e) => { throw new Error(e.code === 1 ? 'No diste permiso de ubicación. Actívalo en tu navegador o usa "Entre dos paradas".' : 'No se pudo obtener tu ubicación. Revisa que el GPS esté activo e inténtalo de nuevo.'); });
       const { latitude: lat, longitude: lng } = pos.coords;
       const r = await api('GET', `/cerca-de-mi?lat=${lat}&lng=${lng}&destino=${$('#d').value}`);
+      if (!r.opciones.length && r.transbordos.length) {
+        res.innerHTML = `<div class="msg ok">No hay una línea directa hacia ${esc(r.destino.nombre)}, pero puedes llegar con un transbordo:</div>${r.transbordos.map((t) => tarjetaTransbordo(t, r.destino)).join('')}`;
+        return;
+      }
       if (!r.opciones.length) {
         const pc = r.parada_mas_cercana;
         res.innerHTML = `<div class="card"><strong>No hay una línea directa cerca de ti hacia ${esc(r.destino.nombre)}.</strong>

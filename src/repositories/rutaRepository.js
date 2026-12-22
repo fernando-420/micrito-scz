@@ -33,4 +33,24 @@ module.exports = {
     JOIN linea l ON l.id = r.linea_id
     WHERE o.parada_id = ? AND d.parada_id = ? AND o.orden < d.orden AND l.estado = 'ACTIVA'
     ORDER BY paradas_de_viaje, CAST(l.numero AS UNSIGNED)`, [origenId, destinoId]),
+  /**
+   * Viajes con UN transbordo: línea A (origen -> parada de transbordo) y línea B (parada de transbordo -> destino).
+   * La parada de transbordo es la misma parada física en ambas rutas; ambas líneas ACTIVAS y distintas (RN-09, RN-10).
+   */
+  conectarConTransbordo: (origenId, destinoId) => q(`
+    SELECT la.id AS a_id, la.numero AS a_numero, la.nombre AS a_nombre, ra.sentido AS a_sentido, (xa.orden - oa.orden) AS a_paradas,
+           lb.id AS b_id, lb.numero AS b_numero, lb.nombre AS b_nombre, rb.sentido AS b_sentido, (db.orden - xb.orden) AS b_paradas,
+           p.id AS transbordo_id, p.nombre AS transbordo_nombre, p.zona AS transbordo_zona, p.latitud AS transbordo_lat, p.longitud AS transbordo_lng,
+           ((xa.orden - oa.orden) + (db.orden - xb.orden)) AS paradas_total
+    FROM ruta_parada oa
+    JOIN ruta ra ON ra.id = oa.ruta_id
+    JOIN linea la ON la.id = ra.linea_id AND la.estado = 'ACTIVA'
+    JOIN ruta_parada xa ON xa.ruta_id = oa.ruta_id AND xa.orden > oa.orden
+    JOIN parada p ON p.id = xa.parada_id
+    JOIN ruta_parada xb ON xb.parada_id = xa.parada_id
+    JOIN ruta rb ON rb.id = xb.ruta_id
+    JOIN linea lb ON lb.id = rb.linea_id AND lb.estado = 'ACTIVA' AND lb.id <> la.id
+    JOIN ruta_parada db ON db.ruta_id = xb.ruta_id AND db.orden > xb.orden AND db.parada_id = ?
+    WHERE oa.parada_id = ? AND xa.parada_id <> ?
+    ORDER BY paradas_total, CAST(la.numero AS UNSIGNED), CAST(lb.numero AS UNSIGNED)`, [destinoId, origenId, destinoId]),
 };

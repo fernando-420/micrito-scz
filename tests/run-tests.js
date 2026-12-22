@@ -206,6 +206,17 @@ async function caso(id, funcionalidad, entrada, esperado, fn) {
       return { ok: r.data.length === 0, obtenido: `${r.data.length} resultado(s)` };
     });
 
+  await caso('CP-024', 'Planificador con un transbordo cuando no hay línea directa (CU01)', 'GET /planificar?origen=8&destino=5 (Plan 3000 → Equipetrol); y origen=8&destino=1 (directo)',
+    'Sin directas; transbordo línea 35 → línea 18 con parada compartida; el caso directo no propone transbordos', async () => {
+      anonimo();
+      const a = await api('GET', '/planificar?origen=8&destino=5');
+      const b = await api('GET', '/planificar?origen=8&destino=1');
+      const t = a.data.transbordos && a.data.transbordos[0];
+      const ok = a.status === 200 && a.data.opciones.length === 0 && !!t && t.tramo_a.numero === '35' && t.tramo_b.numero === '18'
+        && t.paradas_total === t.tramo_a.paradas + t.tramo_b.paradas && b.data.opciones.length > 0 && b.data.transbordos.length === 0;
+      return { ok, obtenido: t ? `${a.data.transbordos.length} opción(es); mejor: línea ${t.tramo_a.numero} → baja en ${t.transbordo.nombre} → línea ${t.tramo_b.numero} (${t.paradas_total} paradas); directo 8→1: ${b.data.opciones.length} directa(s), ${b.data.transbordos.length} transbordo(s)` : 'sin transbordos' };
+    });
+
   await caso('CP-023', 'Cobro indebido con interno: el revisor ve la placa del micro; interno inválido y duplicado se rechazan (RN-15)', 'POST /reportes COBRO línea 1 interno "05"; interno "ab cd!"; POST /micros con interno repetido en la línea 1',
     '201 y bandeja con interno 05 y placa 3456-CDE; 400 interno inválido; 409 interno repetido', async () => {
       anonimo();

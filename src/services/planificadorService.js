@@ -12,10 +12,21 @@ async function planificar(origenId, destinoId) {
   const destino = await paradas.porId(d);
   if (!origen) throw notFound('Parada de origen');
   if (!destino) throw notFound('Parada de destino');
-  return { origen, destino, opciones: await rutas.conectar(o, d) };
+  const opciones = await rutas.conectar(o, d);
+  // Si no hay línea directa se proponen viajes con un transbordo (la parada compartida entre dos líneas)
+  const transbordos = opciones.length ? [] : (await rutas.conectarConTransbordo(o, d)).map(armarTransbordo);
+  return { origen, destino, opciones, transbordos };
 }
 
 const RADIO_MAX_M = 2500;
+
+/** Da forma de "viaje con transbordo" a una fila de la consulta: tramo A, parada de transbordo y tramo B. */
+const armarTransbordo = (f) => ({
+  tramo_a: { id: f.a_id, numero: f.a_numero, nombre: f.a_nombre, sentido: f.a_sentido, paradas: f.a_paradas },
+  transbordo: { id: f.transbordo_id, nombre: f.transbordo_nombre, zona: f.transbordo_zona, latitud: f.transbordo_lat, longitud: f.transbordo_lng },
+  tramo_b: { id: f.b_id, numero: f.b_numero, nombre: f.b_nombre, sentido: f.b_sentido, paradas: f.b_paradas },
+  paradas_total: f.paradas_total,
+});
 
 /** Distancia en metros entre dos coordenadas (fórmula de Haversine). */
 function distanciaM(lat1, lng1, lat2, lng2) {
@@ -53,12 +64,29 @@ async function cercaDeMi(lat, lng, destinoId) {
     }
   }
   const opciones = [...mejor.values()].sort((a, b) => a.caminata_m - b.caminata_m || a.paradas_de_viaje - b.paradas_de_viaje);
+
+  // Sin línea directa: viajes con un transbordo desde las 3 paradas más cercanas, menor caminata y menos paradas primero
+  const transbordos = [];
+  if (!opciones.length) {
+    const vistos = new Set();
+    for (const p of alRededor.slice(0, 3)) {
+      for (const f of await rutas.conectarConTransbordo(p.id, d)) {
+        const k = `${f.a_id}-${f.a_sentido}-${f.b_id}-${f.b_sentido}-${f.transbordo_id}`;
+        if (vistos.has(k)) continue;
+        vistos.add(k);
+        transbordos.push({ ...armarTransbordo(f), caminata_m: p.distancia_m, lejos: p.distancia_m > RADIO_MAX_M,
+          parada_abordaje: { id: p.id, nombre: p.nombre, zona: p.zona, latitud: p.latitud, longitud: p.longitud } });
+      }
+    }
+    transbordos.sort((a, b) => a.caminata_m - b.caminata_m || a.paradas_total - b.paradas_total);
+  }
   return {
     destino,
     parada_mas_cercana: posibles[0] ? { id: posibles[0].id, nombre: posibles[0].nombre, distancia_m: posibles[0].distancia_m } : null,
     radio_m: RADIO_MAX_M,
     fuera_de_zona: !posibles[0] || posibles[0].distancia_m > RADIO_MAX_M,   // ninguna parada registrada cerca de ti
     opciones: opciones.map((o) => ({ ...o, lejos: o.caminata_m > RADIO_MAX_M })),
+    transbordos: transbordos.slice(0, 5),
   };
 }
 
