@@ -84,3 +84,15 @@ function dibujarMapa(el, paradas, { linea = true } = {}) {
   mapa.fitBounds(pts, { padding: [30, 30], maxZoom: 15 });
   return mapa;
 }
+
+/* Efecto de onda al presionar cualquier botón */
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('button, .btn');
+  if (!b || b.disabled || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height);
+  const s = document.createElement('span');
+  s.className = 'ripple';
+  s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  b.appendChild(s);
+  setTimeout(() => s.remove(), 650);
+});

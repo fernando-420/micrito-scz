@@ -170,3 +170,40 @@ footer { text-align: center; color: #33454d; font-size: 13px; padding: 14px 20px
   table.resp td[data-label=""]::before { content: none; }
   table.resp td .meta { text-align: right; }
 }
+
+/* ---------- Interacciones: botones, tarjetas y transiciones ---------- */
+button, .btn, .tabs button, .qchips button, nav.main a, .arrow, .chip {
+  transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s, background-color .18s, color .18s, border-color .18s;
+}
+button, .btn { position: relative; overflow: hidden; -webkit-tap-highlight-color: transparent; box-shadow: 0 2px 0 rgba(0,0,0,.12); }
+button:hover, .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0,0,0,.22); }
+button:active, .btn:active { transform: translateY(1px) scale(.96); box-shadow: 0 1px 0 rgba(0,0,0,.2); transition-duration: .06s; }
+button.accent:hover, .btn.accent:hover { box-shadow: 0 8px 22px rgba(243,156,18,.55); }
+.qchips button:hover { transform: translateY(-2px) scale(1.05); }
+.tabs button.on { box-shadow: 0 6px 16px rgba(15,92,77,.45); }
+nav.main a:not(.admin):hover { transform: translateY(-1px); }
+nav.main a.admin:active { transform: scale(.95); }
+.linea-card:hover .arrow { background: var(--brand); color: #fff; transform: translateX(4px); border-color: var(--brand); }
+.linea-card:active { transform: scale(.985); }
+.linea-card:hover .badge { transform: scale(1.06) rotate(-2deg); }
+.badge { transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+input, select, textarea { transition: border-color .15s, box-shadow .15s; }
+input:focus, select:focus, textarea:focus { border-color: var(--brand-l); box-shadow: 0 0 0 4px rgba(22,122,102,.18); outline: none; }
+
+/* onda al tocar (la crea common.js) */
+.ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,.55); transform: scale(0); animation: onda .6s ease-out forwards; pointer-events: none; }
+button.sec .ripple, .tabs button:not(.on) .ripple { background: rgba(15,92,77,.25); }
+@keyframes onda { to { transform: scale(4); opacity: 0; } }
+
+/* entrada suave de pantallas y tarjetas */
+main > * { animation: entra .4s cubic-bezier(.2,.8,.2,1) both; }
+.grid > .card { animation: entra .45s cubic-bezier(.2,.8,.2,1) both; }
+.grid > .card:nth-child(2) { animation-delay: .05s; } .grid > .card:nth-child(3) { animation-delay: .1s; }
+.grid > .card:nth-child(4) { animation-delay: .15s; } .grid > .card:nth-child(5) { animation-delay: .2s; } .grid > .card:nth-child(n+6) { animation-delay: .25s; }
+@keyframes entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.msg { animation: entra .3s both; }
+dialog[open] { animation: entra .25s both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
