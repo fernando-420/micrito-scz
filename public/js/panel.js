@@ -89,12 +89,30 @@ async function iniciarGoogle() {
   } catch { btn.addEventListener('click', () => aviso('No se pudo cargar Google. Revisa tu conexión a internet.')); }
 }
 
+const svgI = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const ICO = {
+  lineas: svgI('<rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 21l1.500-4M16 21l-1.500-4"/><circle cx="8" cy="14" r=".6" fill="currentColor"/><circle cx="16" cy="14" r=".6" fill="currentColor"/>'),
+  paradas: svgI('<path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>'),
+  tarifas: svgI('<circle cx="12" cy="12" r="9"/><path d="M14.500 9.200c-.5-.8-1.400-1.200-2.500-1.200-1.500 0-2.500.8-2.500 1.900 0 2.600 5 1.300 5 4 0 1.100-1 1.900-2.500 1.900-1.200 0-2.200-.5-2.700-1.400M12 6.500V8M12 16v1.500"/>'),
+  micros: svgI('<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M3 11h18M7 20l1.500-3M17 20l-1.500-3"/><circle cx="7.500" cy="14" r=".6" fill="currentColor"/><circle cx="16.500" cy="14" r=".6" fill="currentColor"/>'),
+  reportes: svgI('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
+  revisados: svgI('<path d="M9 12l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="3"/>'),
+  editar: svgI('<path d="M4 20h4L19 9a2.800 2.800 0 0 0-4-4L4 16v4z"/>'),
+  ruta: svgI('<path d="M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>'),
+  borrar: svgI('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  mas: svgI('<path d="M12 5v14M5 12h14"/>'),
+  salir: svgI('<path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M10 17l-5-5 5-5M5 12h12"/>'),
+  usuario: svgI('<circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.400 3.600-7 8-7s8 2.600 8 7" fill="currentColor"/>'),
+};
+const SUBS = { ADMIN: 'Gestiona las líneas y servicios de MICRITO-SCZ', REVISOR: 'Revisa los reportes que envían los pasajeros' };
+
 function armarPanel() {
   document.body.classList.remove('en-login');
-  $('#quien').innerHTML = `${esc(usuario.nombre)} (${esc(usuario.rol)}) <button class="sec sm" id="salir">Salir</button>`;
+  $('#banSub').textContent = SUBS[usuario.rol] || '';
+  $('#quien').innerHTML = `<span class="av">${ICO.usuario}</span><span class="qn"><b>${esc(usuario.nombre)}</b><small>(${esc(usuario.rol)})</small></span><button class="salir" id="salir">${ICO.salir}<span>Salir</span></button>`;
   $('#salir').addEventListener('click', async () => { await api('POST', '/auth/logout'); usuario = null; vistaLogin(); });
   const secs = SECCIONES[usuario.rol] || [];
-  $('#nav').innerHTML = secs.map(([k, n]) => `<a href="#${k}" data-k="${k}">${n}</a>`).join('');
+  $('#nav').innerHTML = secs.map(([k, n]) => `<a href="#${k}" data-k="${k}">${ICO[k] || ''}<span>${n}</span></a>`).join('');
   $$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); ir(a.dataset.k); }));
   ir(secs[0][0]);
 }
@@ -103,7 +121,11 @@ async function ir(k) {
   seccionActual = k;
   $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.k === k));
   app.innerHTML = '<div class="empty">Cargando…</div>';
-  try { await vistas[k](); } catch (e) {
+  try {
+    await vistas[k]();
+    const ph = $('.pagehead');                       // icono circular junto al título de cada sección
+    if (ph) ph.insertAdjacentHTML('afterbegin', `<span class="ph-ico">${ICO[k] || ''}</span>`);
+  } catch (e) {
     if (e.status === 401) { usuario = null; return vistaLogin('La sesión expiró. Inicia sesión nuevamente.'); }
     app.innerHTML = msg(e.message);
   }
@@ -125,11 +147,11 @@ const accion = async (fn) => { try { await fn(); recargar(); } catch (e) { alert
 /* ---------- CU08: líneas, rutas y horarios ---------- */
 async function lineas() {
   const ls = await api('GET', '/lineas');
-  app.innerHTML = `<div class="row pagehead"><div><h1>Líneas</h1><p class="sub">Registra líneas, su ruta con paradas y su horario semanal.</p></div><button id="nueva">+ Nueva línea</button></div>
+  app.innerHTML = `<div class="row pagehead"><div><h1>Líneas</h1><p class="sub">Registra líneas, su ruta con paradas y su horario semanal.</p></div><button id="nueva">${ICO.mas}Nueva línea</button></div>
     <table><thead><tr><th>N.º</th><th>Nombre</th><th>Operador</th><th>Estado</th><th>Actualizado</th><th></th></tr></thead><tbody>
-    ${ls.map((l) => `<tr><td><strong>${esc(l.numero)}</strong></td><td>${esc(l.nombre)}</td><td>${esc(l.operador)}</td><td>${pillEstado(l.estado)}</td><td class="meta">${esc(l.actualizado_en)}</td>
-      <td class="actions"><button class="sec sm" data-e="${l.id}">Editar</button><button class="sec sm" data-r="${l.id}">Ruta y horario</button><button class="danger sm" data-x="${l.id}">Eliminar</button></td></tr>`).join('')}
-    </tbody></table>`;
+    ${ls.map((l) => `<tr class="est-${l.estado}"><td><strong>${esc(l.numero)}</strong></td><td>${esc(l.nombre)}</td><td>${esc(l.operador)}</td><td>${pillEstado(l.estado)}</td><td class="meta">${esc(l.actualizado_en)}</td>
+      <td class="actions"><button class="sec sm" data-e="${l.id}">${ICO.editar}Editar</button><button class="sec sm" data-r="${l.id}">${ICO.ruta}Ruta</button><button class="danger sm" data-x="${l.id}">${ICO.borrar}Eliminar</button></td></tr>`).join('')}
+    </tbody></table><div class="tabla-pie"><span class="ic-i">i</span>Mostrando ${ls.length} registro(s)</div>`;
   $('#nueva').addEventListener('click', () => formLinea());
   $$('[data-e]').forEach((b) => b.addEventListener('click', () => formLinea(ls.find((l) => l.id == b.dataset.e))));
   $$('[data-r]').forEach((b) => b.addEventListener('click', () => rutaYHorario(Number(b.dataset.r))));
@@ -193,7 +215,7 @@ async function paradas() {
   const [ps, lineasLista] = await Promise.all([api('GET', '/paradas'), api('GET', '/lineas')]);
   const detalles = await Promise.all(lineasLista.map((l) => api('GET', '/lineas/' + l.id)));
   const filaParada = (p, orden) => `<tr><td>${orden ?? ''}</td><td><strong>${esc(p.nombre)}</strong></td><td>${esc(p.zona)}</td><td>${esc(p.tipo)}</td><td class="meta">${p.latitud}, ${p.longitud}</td>
-      <td class="actions"><button class="sec sm" data-e="${p.id}">Editar</button><button class="danger sm" data-x="${p.id}">Eliminar</button></td></tr>`;
+      <td class="actions"><button class="sec sm" data-e="${p.id}">${ICO.editar}Editar</button><button class="danger sm" data-x="${p.id}">${ICO.borrar}Eliminar</button></td></tr>`;
   const cab = '<thead><tr><th>#</th><th>Parada</th><th>Zona</th><th>Tipo</th><th>Coordenadas</th><th></th></tr></thead>';
   const porId = new Map(ps.map((p) => [p.id, p]));
 
@@ -207,14 +229,14 @@ async function paradas() {
   }).join('');
   const sinLinea = ps.filter((p) => !p.lineas.length);
 
-  app.innerHTML = `<div class="row pagehead"><div><h1>Paradas</h1><p class="sub">Cada línea con las paradas de su recorrido, en orden. Una parada puede ser compartida por varias líneas.</p></div><button id="nueva">+ Nueva parada</button></div>
+  app.innerHTML = `<div class="row pagehead"><div><h1>Paradas</h1><p class="sub">Cada línea con las paradas de su recorrido, en orden. Una parada puede ser compartida por varias líneas.</p></div><button id="nueva">${ICO.mas}Nueva parada</button></div>
     <div class="tabs"><button data-v="linea" class="${vistaParadas === 'linea' ? 'on' : ''}">Por línea</button><button data-v="todas" class="${vistaParadas === 'todas' ? 'on' : ''}">Todas (${ps.length})</button></div>
     ${vistaParadas === 'linea' ? `${grupos}
       ${sinLinea.length ? `<div class="card"><strong>Paradas sin línea asignada (${sinLinea.length})</strong><p class="meta">Existen en el sistema pero ninguna ruta las usa todavía.</p>
         <table class="resp">${cab}<tbody>${sinLinea.map((p) => filaParada(p)).join('')}</tbody></table></div>` : ''}`
     : `<table class="resp"><thead><tr><th>Parada</th><th>Zona</th><th>Líneas que pasan</th><th>Tipo</th><th>Coordenadas</th><th></th></tr></thead><tbody>
       ${ps.map((p) => `<tr><td><strong>${esc(p.nombre)}</strong></td><td>${esc(p.zona)}</td><td>${p.lineas.length ? p.lineas.map((l) => `<span class="pill ${l.estado === 'ACTIVA' ? 'ok' : 'warn'}" title="${esc(l.nombre)}">Línea ${esc(l.numero)}</span>`).join(' ') : '<span class="meta">Sin líneas asignadas</span>'}</td><td>${esc(p.tipo)}</td><td class="meta">${p.latitud}, ${p.longitud}</td>
-        <td class="actions"><button class="sec sm" data-e="${p.id}">Editar</button><button class="danger sm" data-x="${p.id}">Eliminar</button></td></tr>`).join('')}</tbody></table>`}`;
+        <td class="actions"><button class="sec sm" data-e="${p.id}">${ICO.editar}Editar</button><button class="danger sm" data-x="${p.id}">${ICO.borrar}Eliminar</button></td></tr>`).join('')}</tbody></table>`}`;
   $('#nueva').addEventListener('click', () => formParada());
   $$('.tabs [data-v]').forEach((b) => b.addEventListener('click', () => { vistaParadas = b.dataset.v; paradas(); }));
   $$('[data-e]').forEach((b) => b.addEventListener('click', () => formParada(ps.find((p) => p.id == b.dataset.e))));
@@ -233,7 +255,7 @@ async function paradas() {
 /* ---------- CU09: tarifas ---------- */
 async function tarifas() {
   const ts = await api('GET', '/tarifas');
-  app.innerHTML = `<div class="row pagehead"><div><h1>Tarifas</h1><p class="sub">Cada cambio se guarda con usuario, fecha, valor anterior y nuevo.</p></div><button id="nuevaCat">+ Nueva categoría y tarifa</button></div>
+  app.innerHTML = `<div class="row pagehead"><div><h1>Tarifas</h1><p class="sub">Cada cambio se guarda con usuario, fecha, valor anterior y nuevo.</p></div><button id="nuevaCat">${ICO.mas}Nueva categoría y tarifa</button></div>
     <table><thead><tr><th>Categoría</th><th>Monto</th><th>Vigente desde</th><th>Norma / fuente</th><th></th></tr></thead><tbody>
     ${ts.map((t) => `<tr><td>${esc(t.categoria)}</td><td>${t.monto == null ? '<span class="pill warn">Sin tarifa</span>' : bs(t.monto)}</td><td>${esc(t.vigente_desde || '—')}</td>
       <td class="meta">${esc(t.norma_respaldo || '')}${t.fuente ? '<br>' + esc(t.fuente) : ''}</td>
@@ -273,7 +295,7 @@ function formTarifa(t) {
 /* ---------- CU10: micros ---------- */
 async function micros() {
   const [ms, ls] = await Promise.all([api('GET', '/micros'), api('GET', '/lineas')]);
-  app.innerHTML = `<div class="row pagehead"><div><h1>Micros</h1><p class="sub">Unidades del piloto y su capacidad máxima configurada.</p></div><button id="nuevo">+ Nuevo micro</button></div>
+  app.innerHTML = `<div class="row pagehead"><div><h1>Micros</h1><p class="sub">Unidades del piloto y su capacidad máxima configurada.</p></div><button id="nuevo">${ICO.mas}Nuevo micro</button></div>
     <table><thead><tr><th>Placa</th><th>Interno</th><th>Capacidad</th><th>Estado</th><th>Línea</th></tr></thead><tbody>
     ${ms.map((m) => `<tr><td><strong>${esc(m.placa)}</strong></td><td>${esc(m.interno || '—')}</td><td>${m.capacidad_maxima} pasajeros</td><td>${esc(m.estado)}</td><td>${esc(m.linea_numero || '—')}</td></tr>`).join('')}</tbody></table>`;
   $('#nuevo').addEventListener('click', () => {

@@ -5,26 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Panel · MICRITO-SCZ</title>
   <link rel="icon" type="image/png" href="/img/favicon-64.png">
-  <meta name="theme-color" content="#0f5c4d">
-  <link rel="stylesheet" href="/css/app.css?v=21">
+  <meta name="theme-color" content="#0a4a3c">
+  <link rel="stylesheet" href="/css/app.css?v=26">
   <style>
-    dialog { border: 0; border-radius: 12px; padding: 22px; max-width: 760px; width: 94%; box-shadow: 0 20px 60px #0006; }
+    dialog { border: 0; border-radius: 16px; padding: 22px; max-width: 760px; width: 94%; box-shadow: 0 20px 60px #0006; }
     dialog::backdrop { background: #0a1f1a99; }
-    .login { max-width: 400px; margin: 40px auto; }
   </style>
 </head>
-<body>
-  <header class="top">
-    <div class="in">
-      <a class="logo" href="/panel.html" aria-label="MICRITO-SCZ, panel"><span class="logo-icon" role="img" aria-hidden="true"></span><b>MICRITO<span>-SCZ</span> · Panel</b></a>
-      <nav class="main" id="nav" aria-label="Secciones del panel"></nav>
-      <span id="quien" class="meta" style="margin-left:auto;color:#d6ebe5"></span>
-      <a href="/" style="color:#d6ebe5;font-size:14px">Sitio público</a>
+<body class="panel-page">
+  <div class="shell">
+    <aside class="side">
+      <a class="side-logo" href="/panel.html" aria-label="MICRITO-SCZ, panel">
+        <span class="logo-icon" role="img" aria-hidden="true"></span>
+        <b>MICRITO<span>-SCZ</span></b><small>Transporte más cerca de ti</small>
+      </a>
+      <nav id="nav" aria-label="Secciones del panel"></nav>
+      <div class="side-pie">
+        <a href="/" class="side-publico">← Ver sitio del pasajero</a>
+        <span class="side-ciudad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>Santa Cruz<br>de la Sierra</span>
+      </div>
+    </aside>
+    <div class="col">
+      <header class="topban">
+        <div class="ban-txt"><h1 id="banTitulo">Bienvenido al Panel 👋</h1><p id="banSub">Gestiona las líneas y servicios de MICRITO-SCZ</p></div>
+        <div id="quien" class="quien"></div>
+      </header>
+      <main id="app"></main>
+      <footer class="panelfoot"><span class="pf-marca"><span class="logo-icon" aria-hidden="true"></span><b>MICRITO<span>-SCZ</span></b><em>Transporte más cerca de ti</em></span><span class="pf-ciudad">Santa Cruz de la Sierra · Bolivia</span></footer>
     </div>
-  </header>
-  <main id="app"></main>
-  <footer>MICRITO-SCZ · Panel del personal</footer>
-  <script src="/js/common.js?v=21"></script>
-  <script src="/js/panel.js?v=21"></script>
+  </div>
+  <script src="/js/common.js?v=26"></script>
+  <script src="/js/panel.js?v=26"></script>
 </body>
 </html>
