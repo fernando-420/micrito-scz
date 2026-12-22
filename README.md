@@ -76,7 +76,11 @@ Tablas: `usuario`, `categoria_pasajero`, `tarifa`, `historial_tarifa`, `linea`, 
 | RN-14 | La placa del micro es única y su capacidad mayor a 0 |
 | RN-15 | El interno (hasta 10 letras, números o guiones) es único dentro de su línea; en un reporte es opcional y, si coincide con un micro registrado de esa línea, el revisor ve su placa |
 
-## Documentación`r`n`r`nEl informe técnico final (PDF y DOCX, APA 7) está en `docs/informe/`, con los mockups en `docs/mockups/` y las capturas de evidencia en `docs/capturas/`.`r`n`r`n## Inicio de sesión con Google (opcional)
+## Documentación
+
+El informe técnico final (PDF y DOCX, APA 7) está en `docs/informe/`, con los mockups en `docs/mockups/` y las capturas de evidencia en `docs/capturas/`.
+
+## Inicio de sesión con Google (opcional)
 
 El panel permite entrar con correo y contraseña. El botón **Continuar con Google** solo funciona si el servidor tiene un Client ID de Google:
 
@@ -85,4 +89,5 @@ El panel permite entrar con correo y contraseña. El botón **Continuar con Goog
 3. Solo entran las cuentas de Google cuyo correo **ya esté registrado** como administrador o revisor en la tabla `usuario`; cualquier otra recibe 403.
 
 Sin `GOOGLE_CLIENT_ID` el botón se muestra pero avisa que no está activado y el endpoint `POST /api/auth/google` responde 501.
+
 
