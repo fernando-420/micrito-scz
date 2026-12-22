@@ -367,3 +367,5 @@ body.panel-page td .meta, body.panel-page td.meta { white-space: nowrap; }
 .filtros { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin: 14px 0; padding: 14px 16px; border-radius: 16px; }
 .filtros .field { min-width: 180px; }
 @media (max-width: 899px) { .filtros .field { min-width: 100%; } .filtros button { width: 100%; } }
+
+.mapa-pick { height: 260px; border-radius: 12px; border: 1px solid #c9d6d0; margin-top: 6px; z-index: 0; } @media (max-width: 899px) { .mapa-pick { height: 220px; } }

@@ -245,11 +245,39 @@ async function paradas() {
   const d = modal(`<form><h2 style="margin-top:0">${p ? 'Editar' : 'Nueva'} parada</h2><div class="row">
     <div class="field" style="flex:2"><label>Nombre *</label><input name="nombre" value="${esc(p?.nombre)}" required></div>
     <div class="field"><label>Zona *</label><input name="zona" value="${esc(p?.zona)}" required></div></div>
+    <div class="field" style="margin-top:10px"><label>Ubicación en el mapa <small>(toca el mapa o arrastra el marcador; se llenan latitud y longitud)</small></label><div id="mapaParada" class="mapa-pick"></div><div class="meta" id="pickInfo"></div></div>
     <div class="row" style="margin-top:10px"><div class="field"><label>Latitud *</label><input name="latitud" type="number" step="any" value="${esc(p?.latitud)}" required></div>
     <div class="field"><label>Longitud *</label><input name="longitud" type="number" step="any" value="${esc(p?.longitud)}" required></div>
     <div class="field"><label>Tipo</label><select name="tipo">${['REFERENCIAL', 'OFICIAL'].map((t) => `<option ${p?.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
     <div class="out"></div><div class="actions" style="margin-top:12px"><button>Guardar</button><button type="button" class="sec" data-cerrar>Cancelar</button></div></form>`);
   enviar(d, (v) => p ? api('PUT', '/paradas/' + p.id, v) : api('POST', '/paradas', v));
+  selectorMapa(d, p);
+}
+
+/** Mapa pequeño del formulario: un toque o arrastre del marcador fija latitud y longitud de la parada. */
+function selectorMapa(d, p) {
+  const lat = d.querySelector('[name=latitud]'), lng = d.querySelector('[name=longitud]'), info = d.querySelector('#pickInfo');
+  if (typeof L === 'undefined') { info.textContent = 'Mapa no disponible sin conexión: escribe las coordenadas a mano.'; return; }
+  const inicio = p ? [Number(p.latitud), Number(p.longitud)] : [-17.7833, -63.1821];
+  const mapa = L.map(d.querySelector('#mapaParada'), { zoomControl: true }).setView(inicio, p ? 16 : 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+  api('GET', '/paradas').then((ps) => ps.filter((q) => !p || q.id !== p.id).forEach((q) =>
+    L.circleMarker([q.latitud, q.longitud], { radius: 5, color: '#0a4a3c', fillColor: '#9bb8ae', fillOpacity: .9, weight: 1 }).addTo(mapa).bindTooltip(q.nombre))).catch(() => {});
+  let marca = null;
+  const fijar = (ll, centrar) => {
+    if (!marca) {
+      marca = L.marker(ll, { draggable: true }).addTo(mapa);
+      marca.on('dragend', () => fijar(marca.getLatLng()));
+    } else marca.setLatLng(ll);
+    lat.value = ll.lat.toFixed(6); lng.value = ll.lng.toFixed(6);
+    info.textContent = `Seleccionado: ${lat.value}, ${lng.value}`;
+    if (centrar) mapa.setView(ll, 16);
+  };
+  if (p) fijar(L.latLng(inicio));
+  mapa.on('click', (e) => fijar(e.latlng));
+  const desdeCampos = () => { const a = parseFloat(lat.value), b = parseFloat(lng.value); if (!isNaN(a) && !isNaN(b)) fijar(L.latLng(a, b), true); };
+  lat.addEventListener('change', desdeCampos); lng.addEventListener('change', desdeCampos);
+  setTimeout(() => mapa.invalidateSize(), 150);     // el diálogo recién se abre: recalcula el tamaño
 }
 
 /* ---------- CU09: tarifas ---------- */
