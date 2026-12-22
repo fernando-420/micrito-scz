@@ -17,6 +17,10 @@ async function router() {
   $$('#nav a[data-r]').forEach((a) => a.classList.toggle('on', a.dataset.r === nombre || (nombre === 'linea' && a.dataset.r === 'inicio')));
   app.innerHTML = '<div class="empty">Cargando…</div>';
   try { await vista(arg); } catch (e) { app.innerHTML = msg(e.message); }
+  if (nombre !== 'inicio' && !app.querySelector('.back')) {      // todas las pantallas internas tienen «Volver»
+    app.insertAdjacentHTML('afterbegin', '<a class="back volver-gen" href="#/">← Volver</a>');
+    app.querySelector('.volver-gen').addEventListener('click', (e) => { if (history.length > 1) { e.preventDefault(); history.back(); } });
+  }
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', router);
