@@ -28,19 +28,70 @@ async function iniciar() {
 
 function vistaLogin(error = '') {
   $('#nav').innerHTML = ''; $('#quien').textContent = '';
-  app.innerHTML = `<form class="card login" id="f"><h1>Iniciar sesión</h1><p class="sub">Acceso para administradores y revisores.</p>
-    <label for="email">Correo</label><input id="email" name="email" type="email" required autocomplete="username">
-    <label for="password" style="margin-top:10px">Contraseña</label><input id="password" name="password" type="password" required autocomplete="current-password">
-    ${error ? msg(error) : ''}<p><button style="width:100%">Entrar</button></p>
-    <p class="meta">Demo: admin@micrito.local / admin123 · revisor@micrito.local / revisor123</p></form>`;
+  document.body.classList.add('en-login');
+  const svg = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const I = {
+    user: svg('<circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="currentColor"/>'),
+    mail: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>'),
+    lock: svg('<rect x="5" y="11" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+    eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    enter: svg('<path d="M10 17l5-5-5-5M15 12H3"/><path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/>'),
+    cog: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'),
+  };
+  app.innerHTML = `<div class="login-wrap">
+    <img class="login-head" src="/img/login-cabecera.webp" alt="MICRITO-SCZ · Transporte más cerca de ti">
+    <form class="login-card" id="f">
+      <span class="login-user" aria-hidden="true">${I.user}</span>
+      <h1>Iniciar sesión</h1>
+      <p class="sub">Accede a tu cuenta para administrar y revisar la información del servicio.</p>
+      <label class="campo"><span class="campo-ico">${I.mail}</span><input id="email" name="email" type="email" placeholder="Correo electrónico" required autocomplete="username" aria-label="Correo electrónico"></label>
+      <label class="campo"><span class="campo-ico">${I.lock}</span><input id="password" name="password" type="password" placeholder="Contraseña" required autocomplete="current-password" aria-label="Contraseña">
+        <button type="button" class="ojo" id="ojo" aria-label="Mostrar u ocultar contraseña">${I.eye}</button></label>
+      ${error ? msg(error) : ''}
+      <button class="entrar">${I.enter}<span>Entrar</span></button>
+      <div class="o-sep"><span>o</span></div>
+      <div id="gSlot"><button type="button" class="google" id="btnGoogle"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.4-4.8 7.1l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.4z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.100 0 24s.9 7.600 2.600 10.800l7.900-6.100z"/><path fill="#34A853" d="M24 48c6.300 0 11.600-2.100 15.500-5.700l-7.500-5.800c-2.100 1.400-4.800 2.300-8 2.300-6.300 0-11.600-4.100-13.500-9.800l-7.900 6.100C6.500 42.600 14.600 48 24 48z"/></svg><span>Continuar con Google</span></button></div>
+      <div class="demo"><span>Demo del sistema</span>
+        <div><button type="button" class="chip-demo" data-e="admin@micrito.local" data-p="admin123">${I.user}admin@micrito.local</button>
+        <button type="button" class="chip-demo" data-e="revisor@micrito.local" data-p="revisor123">${I.cog}revisor@micrito.local</button></div>
+        <small>Toca un usuario para rellenar el formulario.</small></div>
+    </form>
+    <img class="login-foot" src="/img/login-pie.webp" alt="MICRITO-SCZ · Movilidad eficiente para Santa Cruz"></div>`;
+  $('#ojo').addEventListener('click', () => { const p = $('#password'); p.type = p.type === 'password' ? 'text' : 'password'; });
+  $$('.chip-demo').forEach((b) => b.addEventListener('click', () => { $('#email').value = b.dataset.e; $('#password').value = b.dataset.p; $('.entrar').focus(); }));
+  iniciarGoogle();
   $('#f').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     try { usuario = (await api('POST', '/auth/login', formData(ev.target))).usuario; armarPanel(); }
     catch (e) { vistaLogin(e.message); }
   });
 }
+/** Inicio con Google: si el servidor tiene GOOGLE_CLIENT_ID se muestra el botón oficial; si no, avisa que falta configurarlo. */
+async function iniciarGoogle() {
+  const slot = $('#gSlot'), btn = $('#btnGoogle');
+  const aviso = (t) => { const o = $('.login-card .msg'); if (o) o.remove(); $('.o-sep').insertAdjacentHTML('beforebegin', msg(t)); };
+  let clientId = null;
+  try { clientId = (await api('GET', '/auth/config')).googleClientId; } catch { /* sin config */ }
+  if (!clientId) {
+    btn.addEventListener('click', () => aviso('El inicio con Google aún no está activado en este servidor. Usa tu correo y contraseña.'));
+    return;
+  }
+  try {
+    await new Promise((ok, fallo) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok; s.onerror = fallo; document.head.appendChild(s); });
+    google.accounts.id.initialize({
+      client_id: clientId,
+      callback: async (resp) => {
+        try { usuario = (await api('POST', '/auth/google', { credential: resp.credential })).usuario; armarPanel(); }
+        catch (e) { aviso(e.message); }
+      },
+    });
+    slot.innerHTML = '';
+    google.accounts.id.renderButton(slot, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', locale: 'es', width: Math.min(360, slot.clientWidth || 360) });
+  } catch { btn.addEventListener('click', () => aviso('No se pudo cargar Google. Revisa tu conexión a internet.')); }
+}
 
 function armarPanel() {
+  document.body.classList.remove('en-login');
   $('#quien').innerHTML = `${esc(usuario.nombre)} (${esc(usuario.rol)}) <button class="sec sm" id="salir">Salir</button>`;
   $('#salir').addEventListener('click', async () => { await api('POST', '/auth/logout'); usuario = null; vistaLogin(); });
   const secs = SECCIONES[usuario.rol] || [];

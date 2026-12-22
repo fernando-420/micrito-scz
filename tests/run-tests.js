@@ -206,6 +206,16 @@ async function caso(id, funcionalidad, entrada, esperado, fn) {
       return { ok: r.data.length === 0, obtenido: `${r.data.length} resultado(s)` };
     });
 
+  await caso('CP-025', 'Inicio con Google sin configurar no abre sesión ni expone nada (RN-07)', 'GET /auth/config; POST /auth/google con credencial falsa; luego GET /reportes sin sesión',
+    'googleClientId null; 501 "no configurado"; sigue sin acceso (401/403)', async () => {
+      anonimo();
+      const c = await api('GET', '/auth/config');
+      const g = await api('POST', '/auth/google', { credential: 'token-falso' });
+      const bandeja = await api('GET', '/reportes?estado=PENDIENTE');
+      const ok = c.status === 200 && c.data.googleClientId === null && g.status === 501 && [401, 403].includes(bandeja.status);
+      return { ok, obtenido: `config ${JSON.stringify(c.data)}; google ${g.status}; bandeja ${bandeja.status}` };
+    });
+
   await caso('CP-024', 'Planificador con un transbordo cuando no hay línea directa (CU01)', 'GET /planificar?origen=8&destino=5 (Plan 3000 → Equipetrol); y origen=8&destino=1 (directo)',
     'Sin directas; transbordo línea 35 → línea 18 con parada compartida; el caso directo no propone transbordos', async () => {
       anonimo();

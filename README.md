@@ -81,3 +81,13 @@ Tablas: `usuario`, `categoria_pasajero`, `tarifa`, `historial_tarifa`, `linea`, 
 git remote add origin https://github.com/fernando-420/micrito-scz.git
 git push -u origin main
 ```
+
+## Inicio de sesión con Google (opcional)
+
+El panel permite entrar con correo y contraseña. El botón **Continuar con Google** solo funciona si el servidor tiene un Client ID de Google:
+
+1. En [Google Cloud Console](https://console.cloud.google.com/apis/credentials) crear un *ID de cliente de OAuth* de tipo **Aplicación web** y agregar como origen autorizado la URL del sitio (por ejemplo `http://localhost:3000`).
+2. Iniciar el servidor con la variable de entorno: `$env:GOOGLE_CLIENT_ID = "<tu-client-id>"; npm start`.
+3. Solo entran las cuentas de Google cuyo correo **ya esté registrado** como administrador o revisor en la tabla `usuario`; cualquier otra recibe 403.
+
+Sin `GOOGLE_CLIENT_ID` el botón se muestra pero avisa que no está activado y el endpoint `POST /api/auth/google` responde 501.

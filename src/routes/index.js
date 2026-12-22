@@ -16,6 +16,8 @@ const revisor = requiereRol('REVISOR');
 
 // CU14 – Autenticación del panel
 router.post('/auth/login', auth.login);
+router.get('/auth/config', auth.config);
+router.post('/auth/google', auth.google);
 router.post('/auth/logout', auth.logout);
 router.get('/auth/me', auth.me);
 

@@ -11,3 +11,9 @@ exports.logout = async (req, res) => {
   res.json({ ok: true });
 };
 exports.me = async (req, res) => res.json({ usuario: req.usuario });
+exports.config = async (_req, res) => res.json({ googleClientId: auth.googleClientId() || null });
+exports.google = async (req, res) => {
+  const { token, user } = await auth.loginGoogle(req.body.credential);
+  res.setHeader('Set-Cookie', `sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800`);
+  res.json({ usuario: user });
+};
