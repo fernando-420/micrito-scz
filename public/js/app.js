@@ -200,11 +200,12 @@ async function vistaPlanificar() {
         return;
       }
       const mejor = r.opciones[0];
-      res.innerHTML = `<div class="card" style="margin-bottom:12px;border-left:5px solid var(--accent)"><strong>Te conviene la línea ${esc(mejor.numero)}</strong>
+      const aviso = r.fuera_de_zona ? `<div class="msg err">Estás a ${metros(r.parada_mas_cercana.distancia_m)} de la parada registrada más cercana. Los datos de prueba solo cubren algunas zonas de la ciudad, así que la caminata puede ser larga.</div>` : '';
+      res.innerHTML = `${aviso}<div class="card" style="margin-bottom:12px;border-left:5px solid var(--accent)"><strong>Te conviene la línea ${esc(mejor.numero)}</strong>
         <div class="meta">Camina ${metros(mejor.caminata_m)} hasta <b>${esc(mejor.parada_abordaje.nombre)}</b> y toma el micro hacia ${esc(r.destino.nombre)} (${mejor.paradas_de_viaje} parada(s)).</div></div>
         <div id="mapaCerca" style="height:300px;margin-bottom:14px"></div>
         <h2 class="section-title" style="font-size:17px">Todas las opciones, de la que te deja más cerca a la más lejana</h2>
-        ${r.opciones.map((o) => tarjetaOpcion(o, `<div class="chips"><span class="chip ok">🚶 ${metros(o.caminata_m)} a pie</span><span class="chip">Subes en ${esc(o.parada_abordaje.nombre)}</span></div>`)).join('')}`;
+        ${r.opciones.map((o) => tarjetaOpcion(o, `<div class="chips"><span class="chip ${o.lejos ? 'warn' : 'ok'}">🚶 ${metros(o.caminata_m)} a pie${o.lejos ? ' · lejos' : ''}</span><span class="chip">Subes en ${esc(o.parada_abordaje.nombre)}</span></div>`)).join('')}`;
       if (window.L) {
         if (mapaActual) mapaActual.remove();
         const m = mapaActual = L.map('mapaCerca');

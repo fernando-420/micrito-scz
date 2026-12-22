@@ -26,7 +26,7 @@ function distanciaM(lat1, lng1, lat2, lng2) {
 
 /**
  * "Cerca de mí": desde la ubicación del usuario recomienda qué micro tomar para llegar a una parada de destino.
- * Para cada parada cercana (≤ 2,5 km) busca líneas directas al destino (RN-09, RN-10) y deja, por línea y sentido,
+ * Para las 8 paradas más cercanas busca líneas directas al destino (RN-09, RN-10) y deja, por línea y sentido,
  * la opción con menor caminata hasta subir. El ranking es: menor caminata, luego menos paradas de viaje.
  * No usa GPS del micro: solo la ubicación del pasajero y las coordenadas de las paradas.
  */
@@ -41,7 +41,8 @@ async function cercaDeMi(lat, lng, destinoId) {
   const cercanas = (await paradas.listar(''))
     .map((p) => ({ ...p, distancia_m: distanciaM(la, lo, p.latitud, p.longitud) }))
     .sort((a, b) => a.distancia_m - b.distancia_m);
-  const alRededor = cercanas.filter((p) => p.distancia_m <= RADIO_MAX_M && p.id !== d).slice(0, 8);
+  const posibles = cercanas.filter((p) => p.id !== d);   // el destino no cuenta como parada de abordaje
+  const alRededor = posibles.slice(0, 8);                 // sin cortar por radio: se avisa si queda lejos
 
   const mejor = new Map();
   for (const p of alRededor) {
@@ -54,9 +55,10 @@ async function cercaDeMi(lat, lng, destinoId) {
   const opciones = [...mejor.values()].sort((a, b) => a.caminata_m - b.caminata_m || a.paradas_de_viaje - b.paradas_de_viaje);
   return {
     destino,
-    parada_mas_cercana: cercanas[0] ? { id: cercanas[0].id, nombre: cercanas[0].nombre, distancia_m: cercanas[0].distancia_m } : null,
+    parada_mas_cercana: posibles[0] ? { id: posibles[0].id, nombre: posibles[0].nombre, distancia_m: posibles[0].distancia_m } : null,
     radio_m: RADIO_MAX_M,
-    opciones,
+    fuera_de_zona: !posibles[0] || posibles[0].distancia_m > RADIO_MAX_M,   // ninguna parada registrada cerca de ti
+    opciones: opciones.map((o) => ({ ...o, lejos: o.caminata_m > RADIO_MAX_M })),
   };
 }
 
