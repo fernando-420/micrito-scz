@@ -46,7 +46,7 @@ Dentro: `SHOW TABLES;`, `SELECT * FROM linea;`, `DESCRIBE reporte;`
 public/                 Presentación: sitio del pasajero (index.html) y panel (panel.html)
 src/routes/             Definición de la API REST
 src/controllers/        Reciben la petición y devuelven la respuesta (sin lógica de negocio)
-src/services/           Reglas de negocio (RN-01 … RN-14) y validaciones
+src/services/           Reglas de negocio (RN-01 … RN-15) y validaciones
 src/repositories/       Único lugar con SQL
 src/middlewares/        Sesión, roles y manejo de errores
 database/               schema.sql (modelo físico), seed.sql (datos de prueba)
@@ -74,6 +74,7 @@ Tablas: `usuario`, `categoria_pasajero`, `tarifa`, `historial_tarifa`, `linea`, 
 | RN-12 | Cada cambio de tarifa guarda usuario, fecha, valor anterior y nuevo (RNF11) |
 | RN-13 | La fecha del suceso de un reporte no puede ser futura |
 | RN-14 | La placa del micro es única y su capacidad mayor a 0 |
+| RN-15 | El interno (hasta 10 letras, números o guiones) es único dentro de su línea; en un reporte es opcional y, si coincide con un micro registrado de esa línea, el revisor ve su placa |
 
 ## Subir a GitHub
 ```powershell

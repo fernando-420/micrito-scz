@@ -206,6 +206,20 @@ async function caso(id, funcionalidad, entrada, esperado, fn) {
       return { ok: r.data.length === 0, obtenido: `${r.data.length} resultado(s)` };
     });
 
+  await caso('CP-023', 'Cobro indebido con interno: el revisor ve la placa del micro; interno inválido y duplicado se rechazan (RN-15)', 'POST /reportes COBRO línea 1 interno "05"; interno "ab cd!"; POST /micros con interno repetido en la línea 1',
+    '201 y bandeja con interno 05 y placa 3456-CDE; 400 interno inválido; 409 interno repetido', async () => {
+      anonimo();
+      const ok1 = await api('POST', '/reportes', { tipo: 'COBRO', linea_id: 1, fecha_suceso: '2026-12-20', descripcion: 'Cobraron Bs 5 a un pasajero regular.', hora_cobro: '22:15', monto_cobrado: 5, interno: '05' });
+      const mal = await api('POST', '/reportes', { tipo: 'COBRO', linea_id: 1, fecha_suceso: '2026-12-20', descripcion: 'Cobraron Bs 5 a un pasajero regular.', hora_cobro: '22:15', monto_cobrado: 5, interno: 'ab cd!' });
+      await entrar('revisor@micrito.local', 'revisor123');
+      const bandeja = await api('GET', '/reportes?estado=PENDIENTE');
+      const mio = bandeja.data.find((x) => x.codigo === ok1.data.codigo);
+      await entrar('admin@micrito.local', 'admin123');
+      const dup = await api('POST', '/micros', { placa: 'ZZZ-999', interno: '05', capacidad_maxima: 30, linea_id: 1 });
+      const ok = ok1.status === 201 && mal.status === 400 && !!mio && mio.interno === '05' && mio.micro_placa === '3456-CDE' && dup.status === 409;
+      return { ok, obtenido: `crear ${ok1.status}; interno inválido ${mal.status}; bandeja interno ${mio && mio.interno} placa ${mio && mio.micro_placa}; interno repetido ${dup.status}` };
+    });
+
   await caso('CP-022', 'Cerca de mí: qué micro tomar desde mi ubicación hacia Mutualista (CU01)', 'GET /cerca-de-mi?lat=-17.7918&lng=-63.1653&destino=10 (a ~30 m del Terminal Bimodal); ubicación inválida',
     'Primera opción: línea 7 subiendo en Terminal Bimodal (< 100 m); 400 con latitud inválida', async () => {
       anonimo();

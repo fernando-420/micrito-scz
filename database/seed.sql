@@ -80,11 +80,11 @@ FROM (SELECT 1 AS linea_id, '05:30' AS inicio, '22:30' AS fin, 10 AS frec
 CROSS JOIN (SELECT 1 AS dia UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
             UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7) dias;
 
-INSERT INTO micro (placa, capacidad_maxima, estado, linea_id) VALUES
- ('1234-ABC', 40, 'ACTIVO', 2), ('2345-BCD', 40, 'ACTIVO', 2), ('3456-CDE', 35, 'ACTIVO', 1), ('4567-DEF', 35, 'MANTENIMIENTO', 3);
+INSERT INTO micro (placa, interno, capacidad_maxima, estado, linea_id) VALUES
+ ('1234-ABC', '12', 40, 'ACTIVO', 2), ('2345-BCD', '27', 40, 'ACTIVO', 2), ('3456-CDE', '05', 35, 'ACTIVO', 1), ('4567-DEF', '31', 35, 'MANTENIMIENTO', 3);
 
 INSERT INTO reporte (codigo, tipo, linea_id, fecha_suceso, descripcion, contacto, estado, observacion, revisado_por, fecha_revision, tipo_incidente, lugar) VALUES
  ('MSCZ-DEMO01', 'INCIDENTE', 2, '2026-12-10', 'El micro de la línea 35 se desvió por la avenida paralela sin avisar a los pasajeros.', NULL, 'VERIFICADO', 'Confirmado con otros dos reportes del mismo día.', 2, '2026-12-11 09:00:00', 'DESVIO', 'Av. Cristo Redentor');
 
-INSERT INTO reporte (codigo, tipo, linea_id, fecha_suceso, descripcion, contacto, hora_cobro, monto_cobrado, categoria_id) VALUES
- ('MSCZ-DEMO02', 'COBRO', 1, '2026-12-15', 'El conductor cobró más que la tarifa regular de la ley.', 'demo@ejemplo.com', '23:10', 5.00, 1);
+INSERT INTO reporte (codigo, tipo, linea_id, fecha_suceso, descripcion, contacto, interno, hora_cobro, monto_cobrado, categoria_id) VALUES
+ ('MSCZ-DEMO02', 'COBRO', 1, '2026-12-15', 'El conductor cobró más que la tarifa regular de la ley.', 'demo@ejemplo.com', '05', '23:10', 5.00, 1);

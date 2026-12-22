@@ -17,8 +17,12 @@ async function crear(d) {
     if (!(await lineas.porId(Number(d.linea_id)))) throw notFound('Línea');
     linea_id = Number(d.linea_id);
   }
+  const interno = String(d.interno ?? '').trim() || null;                                               // RN-15
+  if (interno && !/^[0-9A-Za-z-]{1,10}$/.test(interno)) throw new AppError('El interno debe tener hasta 10 letras, números o guiones');
+  if (interno && !linea_id) throw new AppError('Para asignar un interno el micro debe pertenecer a una línea');
+  if (interno && (await micros.porInterno(linea_id, interno))) throw new AppError(`Ya existe el interno ${interno} en esa línea`, 409);
   if (await micros.porPlaca(placa)) throw new AppError(`Ya existe un micro con la placa ${placa}`, 409);
-  return micros.porId(await micros.crear({ placa, capacidad_maxima: capacidad, estado, linea_id }));
+  return micros.porId(await micros.crear({ placa, interno, capacidad_maxima: capacidad, estado, linea_id }));
 }
 
 module.exports = { listar, crear };

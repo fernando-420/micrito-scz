@@ -106,11 +106,12 @@ CREATE TABLE horario (
 CREATE TABLE micro (
   id               INT AUTO_INCREMENT PRIMARY KEY,
   placa            VARCHAR(15) NOT NULL UNIQUE,                                          -- RN-14
+  interno          VARCHAR(10) NULL,                                                     -- número de interno dentro de su línea (RN-15)
   capacidad_maxima INT NOT NULL,
   estado           VARCHAR(13) NOT NULL DEFAULT 'ACTIVO',
   linea_id         INT NULL,
   CONSTRAINT fk_micro_linea FOREIGN KEY (linea_id) REFERENCES linea(id) ON DELETE SET NULL,
-  CONSTRAINT ck_micro_cap    CHECK (capacidad_maxima > 0),
+  CONSTRAINT uq_micro_interno UNIQUE (linea_id, interno),                              -- RN-15: un interno por línea\n  CONSTRAINT ck_micro_cap    CHECK (capacidad_maxima > 0),
   CONSTRAINT ck_micro_estado CHECK (estado IN ('ACTIVO','INACTIVO','MANTENIMIENTO'))
 ) ENGINE=InnoDB;
 
@@ -129,6 +130,7 @@ CREATE TABLE reporte (
   fecha_revision DATETIME NULL,
   fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   -- ReporteCobro
+  interno        VARCHAR(10),                                                            -- interno del micro que vio el pasajero (opcional)
   hora_cobro     VARCHAR(5),
   monto_cobrado  DECIMAL(8,2),
   categoria_id   INT NULL,

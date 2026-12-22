@@ -224,11 +224,12 @@ function formTarifa(t) {
 async function micros() {
   const [ms, ls] = await Promise.all([api('GET', '/micros'), api('GET', '/lineas')]);
   app.innerHTML = `<div class="row pagehead"><div><h1>Micros</h1><p class="sub">Unidades del piloto y su capacidad máxima configurada.</p></div><button id="nuevo">+ Nuevo micro</button></div>
-    <table><thead><tr><th>Placa</th><th>Capacidad</th><th>Estado</th><th>Línea</th></tr></thead><tbody>
-    ${ms.map((m) => `<tr><td><strong>${esc(m.placa)}</strong></td><td>${m.capacidad_maxima} pasajeros</td><td>${esc(m.estado)}</td><td>${esc(m.linea_numero || '—')}</td></tr>`).join('')}</tbody></table>`;
+    <table><thead><tr><th>Placa</th><th>Interno</th><th>Capacidad</th><th>Estado</th><th>Línea</th></tr></thead><tbody>
+    ${ms.map((m) => `<tr><td><strong>${esc(m.placa)}</strong></td><td>${esc(m.interno || '—')}</td><td>${m.capacidad_maxima} pasajeros</td><td>${esc(m.estado)}</td><td>${esc(m.linea_numero || '—')}</td></tr>`).join('')}</tbody></table>`;
   $('#nuevo').addEventListener('click', () => {
     const d = modal(`<form><h2 style="margin-top:0">Nuevo micro</h2><div class="row">
       <div class="field"><label>Placa *</label><input name="placa" required></div>
+      <div class="field"><label>N.º de interno</label><input name="interno" maxlength="10" placeholder="Ej.: 27"></div>
       <div class="field"><label>Capacidad máxima *</label><input name="capacidad_maxima" type="number" min="1" required></div></div>
       <div class="row" style="margin-top:10px"><div class="field"><label>Estado</label><select name="estado"><option>ACTIVO</option><option>INACTIVO</option><option>MANTENIMIENTO</option></select></div>
       <div class="field"><label>Línea</label><select name="linea_id"><option value="">Sin asignar</option>${ls.map((l) => `<option value="${l.id}">${esc(l.numero)}</option>`).join('')}</select></div></div>
@@ -243,7 +244,7 @@ async function reportes() {
   app.innerHTML = `<div class="pagehead"><h1>Bandeja de reportes pendientes</h1><p class="sub">Verifica o rechaza cada reporte con una observación. Solo los incidentes verificados se publican, sin datos del denunciante.</p></div>
     ${ps.length ? ps.map((r) => `<div class="card" style="margin-bottom:10px"><div class="result"><div class="badge sm">${esc(r.linea_numero)}</div>
       <div><strong>${esc(r.codigo)}</strong> ${pillEstado(r.estado)} <span class="pill">${r.tipo === 'COBRO' ? 'Cobro indebido' : esc(r.tipo_incidente)}</span>
-      <div class="meta">Suceso: ${esc(r.fecha_suceso)}${r.tipo === 'COBRO' ? ` · ${esc(r.hora_cobro)} · cobraron ${bs(r.monto_cobrado)}` : r.lugar ? ' · ' + esc(r.lugar) : ''}${r.contacto ? ' · Contacto: ' + esc(r.contacto) : ''}</div></div></div>
+      <div class="meta">Línea ${esc(r.linea_numero)}${r.interno ? ' · Interno ' + esc(r.interno) + (r.micro_placa ? ' (placa ' + esc(r.micro_placa) + ')' : ' (no registrado en la línea)') : ' · Sin interno'} · Suceso: ${esc(r.fecha_suceso)}${r.tipo === 'COBRO' ? ` · ${esc(r.hora_cobro)} · cobraron ${bs(r.monto_cobrado)}` : r.lugar ? ' · ' + esc(r.lugar) : ''}${r.contacto ? ' · Contacto: ' + esc(r.contacto) : ''}</div></div></div>
       <p>${esc(r.descripcion)}</p><button data-r="${r.id}">Revisar</button></div>`).join('') : '<div class="empty">La bandeja está vacía.</div>'}`;
   $$('[data-r]').forEach((b) => b.addEventListener('click', () => {
     const d = modal(`<form><h2 style="margin-top:0">Revisar reporte</h2>

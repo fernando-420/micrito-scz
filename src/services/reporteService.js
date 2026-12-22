@@ -6,6 +6,7 @@ const { AppError, notFound } = require('../utils/errors');
 
 const TIPOS_INCIDENTE = ['ACCIDENTE', 'ROBO', 'ACOSO', 'DESVIO', 'MALTRATO', 'OTRO'];
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const INTERNO = /^[0-9A-Za-z-]{1,10}$/;
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin caracteres ambiguos
 
@@ -48,6 +49,7 @@ async function crear(d) {
   const r = {
     codigo: await generarCodigo(), tipo, linea_id: linea.id, fecha_suceso: d.fecha_suceso, descripcion,
     contacto: String(d.contacto ?? '').trim().slice(0, 100) || null,
+    interno: null,
     hora_cobro: null, monto_cobrado: null, categoria_id: null, tipo_incidente: null, lugar: null,
   };
   if (tipo === 'COBRO') {
@@ -60,6 +62,9 @@ async function crear(d) {
     if (!TIPOS_INCIDENTE.includes(d.tipo_incidente)) throw new AppError('Tipo de incidente inválido');
     Object.assign(r, { tipo_incidente: d.tipo_incidente, lugar: String(d.lugar ?? '').trim().slice(0, 150) || null });
   }
+  const interno = String(d.interno ?? '').trim();                                                       // RN-15: opcional, pero si viene debe ser válido
+  if (interno && !INTERNO.test(interno)) throw new AppError('El interno debe tener hasta 10 letras, números o guiones');
+  r.interno = interno || null;
   const id = await reportes.crear(r);
   const creado = await reportes.porId(id);
   return { codigo: creado.codigo, estado: creado.estado };

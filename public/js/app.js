@@ -233,7 +233,8 @@ async function vistaReportar() {
     <form class="card" id="f" novalidate><div class="row">
       <div class="field"><label for="linea_id">Línea *</label><select id="linea_id" name="linea_id"><option value="">Selecciona…</option>
         ${lineas.map((l) => `<option value="${l.id}" ${params.get('linea') == l.id ? 'selected' : ''}>${esc(l.numero)} · ${esc(l.nombre)}</option>`).join('')}</select></div>
-      <div class="field"><label for="fecha_suceso">Fecha del suceso *</label><input id="fecha_suceso" name="fecha_suceso" type="date" max="${hoy}" value="${hoy}"></div></div>
+      <div class="field"><label for="fecha_suceso">Fecha del suceso *</label><input id="fecha_suceso" name="fecha_suceso" type="date" max="${hoy}" value="${hoy}"></div>
+      <div class="field"><label for="interno">N.º de interno del micro</label><input id="interno" name="interno" maxlength="10" inputmode="text" placeholder="Ej.: 27 (el número visible en el micro)"></div></div>
       <div class="row" id="especificos" style="margin-top:12px"></div>
       <div style="margin-top:12px"><label for="descripcion">Descripción * (10 a 500 caracteres)</label><textarea id="descripcion" name="descripcion" rows="4" maxlength="500"></textarea></div>
       <div style="margin-top:12px"><label for="contacto">Contacto (opcional, no se publica)</label><input id="contacto" name="contacto" maxlength="100"></div>
@@ -273,7 +274,7 @@ async function vistaSeguimiento() {
     try {
       const r = await api('GET', '/reportes/' + encodeURIComponent($('#codigo').value.trim()));
       $('#res').innerHTML = `<div class="card"><div class="result"><div class="badge sm">${esc(r.linea_numero)}</div><div><strong>${esc(r.codigo)}</strong> ${pillEstado(r.estado)}
-        <div class="meta">${r.tipo === 'COBRO' ? 'Cobro indebido' : 'Incidente ' + esc(r.tipo_incidente)} · Suceso: ${esc(r.fecha_suceso)} · Registrado: ${esc(r.fecha_registro)}</div></div></div>
+        <div class="meta">${r.tipo === 'COBRO' ? 'Cobro indebido' : 'Incidente ' + esc(r.tipo_incidente)} · ${r.interno ? 'Interno ' + esc(r.interno) + ' · ' : ''}Suceso: ${esc(r.fecha_suceso)} · Registrado: ${esc(r.fecha_registro)}</div></div></div>
         <p>${esc(r.descripcion)}</p>${r.observacion ? `<div class="msg ok">Observación del revisor: ${esc(r.observacion)}</div>` : '<p class="meta">Aún pendiente de revisión.</p>'}</div>`;
     } catch (e) { $('#res').innerHTML = msg(e.status === 404 ? 'No se encontró un reporte con ese código.' : e.message); }
   };
