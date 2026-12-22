@@ -293,12 +293,35 @@ function formTarifa(t) {
 }
 
 /* ---------- CU10: micros ---------- */
+let filtroMicros = { linea: '', estado: '', texto: '' };   // se conserva al guardar o recargar
 async function micros() {
   const [ms, ls] = await Promise.all([api('GET', '/micros'), api('GET', '/lineas')]);
-  app.innerHTML = `<div class="row pagehead"><div><h1>Micros</h1><p class="sub">Unidades del piloto y su capacidad máxima configurada.</p></div><button id="nuevo">${ICO.mas}Nuevo micro</button></div>
-    <table><thead><tr><th>Placa</th><th>Interno</th><th>Capacidad</th><th>Estado</th><th>Línea</th></tr></thead><tbody>
-    ${ms.map((m) => `<tr><td><strong>${esc(m.placa)}</strong></td><td>${esc(m.interno || '—')}</td><td>${m.capacidad_maxima} pasajeros</td><td>${esc(m.estado)}</td><td>${esc(m.linea_numero || '—')}</td></tr>`).join('')}</tbody></table>`;
-  $('#nuevo').addEventListener('click', () => {
+  const opLineas = ls.map((l) => `<option value="${l.id}" ${filtroMicros.linea == l.id ? 'selected' : ''}>Línea ${esc(l.numero)} · ${esc(l.nombre)}</option>`).join('');
+  app.innerHTML = `<div class="row pagehead"><div><h1>Micros</h1><p class="sub">Unidades del piloto con su placa, interno y capacidad máxima. Filtra por línea para ver solo sus micros.</p></div><button id="nuevo">${ICO.mas}Nuevo micro</button></div>
+    <div class="card filtros">
+      <div class="field"><label for="fLinea">Línea</label><select id="fLinea"><option value="">Todas las líneas</option><option value="0" ${filtroMicros.linea === '0' ? 'selected' : ''}>Sin línea asignada</option>${opLineas}</select></div>
+      <div class="field"><label for="fEstado">Estado</label><select id="fEstado"><option value="">Todos</option>${['ACTIVO', 'INACTIVO', 'MANTENIMIENTO'].map((e) => `<option ${filtroMicros.estado === e ? 'selected' : ''}>${e}</option>`).join('')}</select></div>
+      <div class="field"><label for="fTexto">Buscar placa o interno</label><input id="fTexto" type="search" placeholder="Ej.: 1234 o 27" value="${esc(filtroMicros.texto)}"></div>
+      <button type="button" class="sec" id="fLimpiar">Limpiar filtros</button>
+    </div>
+    <table class="resp"><thead><tr><th>Placa</th><th>Interno</th><th>Capacidad</th><th>Estado</th><th>Línea</th></tr></thead><tbody id="cuerpoMicros"></tbody></table>
+    <div class="tabla-pie" id="pieMicros"></div>`;
+  const pintar = () => {
+    const { linea, estado, texto } = filtroMicros;
+    const t = texto.trim().toLowerCase();
+    const lista = ms.filter((m) => (linea === '' || (linea === '0' ? !m.linea_id : String(m.linea_id) === linea))
+      && (!estado || m.estado === estado)
+      && (!t || m.placa.toLowerCase().includes(t) || String(m.interno || '').toLowerCase().includes(t)));
+    $('#cuerpoMicros').innerHTML = lista.map((m) => `<tr><td><strong>${esc(m.placa)}</strong></td><td>${esc(m.interno || '—')}</td><td>${m.capacidad_maxima} pasajeros</td>
+      <td><span class="pill ${m.estado === 'ACTIVO' ? 'ok' : m.estado === 'MANTENIMIENTO' ? 'warn' : ''}">${esc(m.estado)}</span></td><td>${m.linea_numero ? `<span class="badge sm">${esc(m.linea_numero)}</span>` : '—'}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="empty">Ningún micro coincide con el filtro.</td></tr>';
+    $('#pieMicros').innerHTML = `<span class="ic-i">i</span>Mostrando ${lista.length} de ${ms.length} micro(s)`;
+  };
+  $('#fLinea').addEventListener('change', (e) => { filtroMicros.linea = e.target.value; pintar(); });
+  $('#fEstado').addEventListener('change', (e) => { filtroMicros.estado = e.target.value; pintar(); });
+  $('#fTexto').addEventListener('input', (e) => { filtroMicros.texto = e.target.value; pintar(); });
+  $('#fLimpiar').addEventListener('click', () => { filtroMicros = { linea: '', estado: '', texto: '' }; micros(); });
+  pintar();  $('#nuevo').addEventListener('click', () => {
     const d = modal(`<form><h2 style="margin-top:0">Nuevo micro</h2><div class="row">
       <div class="field"><label>Placa *</label><input name="placa" required></div>
       <div class="field"><label>N.º de interno</label><input name="interno" maxlength="10" placeholder="Ej.: 27"></div>
