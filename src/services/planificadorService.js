@@ -1,8 +1,8 @@
-const recorridos = require('../repositories/recorridoRepository');
+const rutas = require('../repositories/rutaRepository');
 const paradas = require('../repositories/paradaRepository');
 const { AppError, notFound } = require('../utils/errors');
 
-/** RF-08: líneas directas de origen a destino. Aplica RN-09 (orden) y RN-10 (solo activas). */
+/** CU01 / RF20 (Should Have): líneas directas de origen a destino. Aplica RN-09 (orden) y RN-10 (solo activas). */
 function planificar(origenId, destinoId) {
   const o = Number(origenId);
   const d = Number(destinoId);
@@ -12,7 +12,7 @@ function planificar(origenId, destinoId) {
   const destino = paradas.porId(d);
   if (!origen) throw notFound('Parada de origen');
   if (!destino) throw notFound('Parada de destino');
-  return { origen, destino, opciones: recorridos.conectar(o, d) };
+  return { origen, destino, opciones: rutas.conectar(o, d) };
 }
 
 module.exports = { planificar };

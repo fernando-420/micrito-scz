@@ -1,14 +1,16 @@
-// Ejecución de casos de prueba funcionales (caja negra) contra la API, con una BD temporal.
-// Uso: npm test   (cada caso imprime ID, entrada, esperado, obtenido y estado)
+// Casos de prueba funcionales (caja negra) ejecutados contra la API con una BD temporal.
+// Uso: npm test. Cada caso imprime ID, funcionalidad, entrada, esperado, obtenido y estado.
+// Los casos se vinculan a los criterios de aceptación (CA) y reglas de negocio (RN) del informe.
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
 const tmp = path.join(os.tmpdir(), `micrito-test-${Date.now()}.db`);
 process.env.DB_PATH = tmp;
-process.env.ADMIN_EMAIL = 'admin@micrito.local';
-process.env.ADMIN_PASSWORD = 'admin123';
+const log = console.log;
+console.log = () => {};                 // silencia la salida de init-db
 require('../scripts/init-db');
+console.log = log;
 const { crearApp } = require('../src/server');
 
 const server = crearApp().listen(0);
@@ -27,6 +29,10 @@ async function api(method, url, body) {
   try { data = await res.json(); } catch { /* sin cuerpo */ }
   return { status: res.status, data };
 }
+const entrar = async (email, password) => { cookie = ''; return api('POST', '/auth/login', { email, password }); };
+const admin = () => entrar('admin@micrito.local', 'admin123');
+const revisor = () => entrar('revisor@micrito.local', 'revisor123');
+const anonimo = () => { cookie = ''; };
 
 const resultados = [];
 async function caso(id, funcionalidad, entrada, esperado, fn) {
@@ -36,69 +42,178 @@ async function caso(id, funcionalidad, entrada, esperado, fn) {
 }
 
 (async () => {
-  await caso('CP-001', 'Búsqueda de líneas (RF-05/06)', 'q = "35"', 'Devuelve la línea 35 y su detalle con recorrido IDA/VUELTA', async () => {
-    const lista = await api('GET', '/lineas?q=35');
-    const det = await api('GET', `/lineas/${lista.data[0].id}`);
-    const ok = lista.status === 200 && lista.data.length === 1 && lista.data[0].numero === '35' &&
-      det.data.recorrido.IDA.length === 4 && det.data.recorrido.VUELTA.length === 4;
-    return { ok, obtenido: `${lista.data.length} línea(s); número ${lista.data[0].numero}; IDA=${det.data.recorrido.IDA.map((p) => p.nombre).join(' > ')}` };
-  });
+  await caso('CP-001', 'CU02 Consultar línea (RF07, RF09, RF10)', 'Buscar "35" y abrir su detalle',
+    'Muestra la línea 35 con rutas IDA/VUELTA, paradas ordenadas y horario semanal', async () => {
+      anonimo();
+      const lista = await api('GET', '/lineas?q=35');
+      const det = await api('GET', `/lineas/${lista.data[0].id}`);
+      const ok = lista.data.length === 1 && det.data.rutas.IDA.paradas.length === 4 && det.data.rutas.VUELTA.paradas.length === 4 && det.data.horarios.length === 7;
+      return { ok, obtenido: `IDA: ${det.data.rutas.IDA.paradas.map((p) => p.nombre).join(' > ')}; horarios: ${det.data.horarios.length} días` };
+    });
 
-  await caso('CP-002', 'Inicio de sesión (RF-01)', 'email admin@micrito.local con clave incorrecta, luego correcta', 'Rechaza (401) la incorrecta y acepta la correcta', async () => {
-    const mala = await api('POST', '/auth/login', { email: 'admin@micrito.local', password: 'xxxx' });
-    const buena = await api('POST', '/auth/login', { email: 'admin@micrito.local', password: 'admin123' });
-    return { ok: mala.status === 401 && buena.status === 200, obtenido: `incorrecta=${mala.status} (${mala.data.error}); correcta=${buena.status}` };
-  });
+  await caso('CP-002', 'CU03 Consultar tarifa (CA004, RF02)', 'GET /tarifas?categoria=1 (Regular)',
+    'Muestra Bs 3,50 con norma de respaldo, fuente y vigencia', async () => {
+      anonimo();
+      const r = await api('GET', '/tarifas?categoria=1');
+      return { ok: r.status === 200 && r.data.monto === 3.5 && !!r.data.norma_respaldo && !!r.data.vigente_desde,
+        obtenido: `${r.status}: Bs ${r.data.monto}; ${r.data.norma_respaldo}; vigente desde ${r.data.vigente_desde}` };
+    });
 
-  await caso('CP-003', 'Planificar viaje (RF-08, RN-09)', 'Origen=Plan 3000 (8), destino=Plaza (1); luego invertido', 'Ofrece la línea 35 en IDA; invertido ofrece 35 en VUELTA, nunca en sentido contrario', async () => {
-    const a = await api('GET', '/planificar?origen=8&destino=1');
-    const b = await api('GET', '/planificar?origen=1&destino=8');
-    const ok = a.data.opciones.some((o) => o.numero === '35' && o.sentido === 'IDA') &&
-      b.data.opciones.some((o) => o.numero === '35' && o.sentido === 'VUELTA') &&
-      !b.data.opciones.some((o) => o.numero === '35' && o.sentido === 'IDA');
-    return { ok, obtenido: `8→1: ${a.data.opciones.map((o) => `${o.numero}/${o.sentido}`).join(', ')} | 1→8: ${b.data.opciones.map((o) => `${o.numero}/${o.sentido}`).join(', ')}` };
-  });
+  await caso('CP-003', 'CU03 Sin tarifa registrada (CA006)', 'GET /tarifas?categoria=9 (sin tarifa)',
+    'Informa que no hay tarifa y no devuelve ningún monto', async () => {
+      anonimo();
+      const r = await api('GET', '/tarifas?categoria=9');
+      return { ok: r.status === 404 && r.data.monto === undefined, obtenido: `${r.status}: ${r.data.error}` };
+    });
 
-  await caso('CP-004', 'Crear línea con número repetido (RN-01)', 'numero = "35" (ya existe)', 'Rechaza con 409', async () => {
-    const r = await api('POST', '/lineas', { numero: '35', nombre: 'Duplicada', tarifa: 2, hora_inicio: '06:00', hora_fin: '20:00', frecuencia_min: 10 });
-    return { ok: r.status === 409, obtenido: `${r.status}: ${r.data.error}` };
-  });
+  await caso('CP-004', 'CU14 Iniciar sesión (RNF09)', 'Clave incorrecta y luego correcta del administrador',
+    'Rechaza con 401 la incorrecta y acepta la correcta', async () => {
+      const mala = await entrar('admin@micrito.local', 'xxxx');
+      const buena = await admin();
+      return { ok: mala.status === 401 && buena.status === 200 && buena.data.usuario.rol === 'ADMIN', obtenido: `incorrecta=${mala.status}; correcta=${buena.status} (${buena.data.usuario.rol})` };
+    });
 
-  await caso('CP-005', 'Eliminar parada en línea activa (RN-05)', 'Eliminar parada 1 (Plaza 24 de Septiembre)', 'Bloquea con 409', async () => {
-    const r = await api('DELETE', '/paradas/1');
-    return { ok: r.status === 409, obtenido: `${r.status}: ${r.data.error}` };
-  });
+  await caso('CP-005', 'CU09 Cargar tarifa con historial (RF03, RNF11)', 'Admin cambia tarifa Regular de 3,50 a 4,00',
+    'Se actualiza y el historial guarda anterior 3,5, nuevo 4 y el usuario', async () => {
+      await admin();
+      const c = await api('POST', '/tarifas', { categoria_id: 1, monto: 4, vigente_desde: '2026-12-22', norma_respaldo: 'Norma de prueba', fuente: 'Prueba' });
+      const h = await api('GET', '/tarifas/1/historial');
+      return { ok: c.status === 201 && h.data[0].monto_anterior === 3.5 && h.data[0].monto_nuevo === 4 && !!h.data[0].usuario,
+        obtenido: `${c.status}; historial: ${h.data[0].monto_anterior} -> ${h.data[0].monto_nuevo} por ${h.data[0].usuario}` };
+    });
 
-  await caso('CP-006', 'Tarifa inválida (RN-04)', 'tarifa = -5', 'Rechaza con 400', async () => {
-    const r = await api('POST', '/lineas', { numero: '77', nombre: 'Prueba', tarifa: -5, hora_inicio: '06:00', hora_fin: '20:00', frecuencia_min: 10 });
-    return { ok: r.status === 400, obtenido: `${r.status}: ${r.data.error}` };
-  });
+  await caso('CP-006', 'CU09 Permisos de tarifa (RNF10, RN-07)', 'Revisor y usuario anónimo intentan cargar una tarifa',
+    'Revisor recibe 403 y anónimo 401', async () => {
+      const body = { categoria_id: 1, monto: 9, vigente_desde: '2026-12-22', norma_respaldo: 'x', fuente: 'x' };
+      await revisor(); const a = await api('POST', '/tarifas', body);
+      anonimo(); const b = await api('POST', '/tarifas', body);
+      return { ok: a.status === 403 && b.status === 401, obtenido: `revisor=${a.status}; anónimo=${b.status}` };
+    });
 
-  await caso('CP-007', 'Reportar y gestionar incidencia (RF-09/10, RN-08)', 'Línea 12, tipo DESVIO; luego PENDIENTE→RESUELTA (salto) y PENDIENTE→EN_REVISION', 'Se crea PENDIENTE; el salto se rechaza; el paso válido se acepta', async () => {
-    const lin = (await api('GET', '/lineas?q=12')).data[0];
-    cookie = ''; // usuario anónimo puede reportar
-    const c = await api('POST', '/incidencias', { linea_id: lin.id, tipo: 'DESVIO', descripcion: 'La línea 12 se desvía por la avenida por obras.' });
-    await api('POST', '/auth/login', { email: 'admin@micrito.local', password: 'admin123' });
-    const salto = await api('PATCH', `/incidencias/${c.data.id}/estado`, { estado: 'RESUELTA' });
-    const paso = await api('PATCH', `/incidencias/${c.data.id}/estado`, { estado: 'EN_REVISION' });
-    return { ok: c.status === 201 && c.data.estado === 'PENDIENTE' && salto.status === 409 && paso.data.estado === 'EN_REVISION',
-      obtenido: `crear=${c.status}/${c.data.estado}; salto=${salto.status}; paso=${paso.data.estado}` };
-  });
+  await caso('CP-007', 'CU05 Registrar incidente (CA007, RF05, RF19)', 'Incidente en línea 12, tipo DESVIO, fecha 2026-12-20',
+    'Se registra PENDIENTE y devuelve código de seguimiento', async () => {
+      anonimo();
+      const r = await api('POST', '/reportes', { tipo: 'INCIDENTE', linea_id: 1, fecha_suceso: '2026-12-20', tipo_incidente: 'DESVIO', descripcion: 'El micro se desvió de su ruta habitual por obras.', lugar: 'Av. Principal' });
+      globalThis.__codigo = r.data.codigo;
+      return { ok: r.status === 201 && r.data.estado === 'PENDIENTE' && /^MSCZ-/.test(r.data.codigo), obtenido: `${r.status}: ${r.data.codigo} / ${r.data.estado}` };
+    });
 
-  await caso('CP-008', 'Control de acceso (RN-07)', 'Crear parada sin iniciar sesión', 'Rechaza con 401', async () => {
-    cookie = '';
-    const r = await api('POST', '/paradas', { nombre: 'X', zona: 'Y', latitud: 0, longitud: 0 });
-    return { ok: r.status === 401, obtenido: `${r.status}: ${r.data.error}` };
-  });
+  await caso('CP-008', 'CU05 Datos incompletos (CA008)', 'Incidente sin línea, fecha ni descripción',
+    'Rechaza indicando qué datos faltan; no registra', async () => {
+      anonimo();
+      const r = await api('POST', '/reportes', { tipo: 'INCIDENTE', tipo_incidente: 'OTRO' });
+      return { ok: r.status === 400 && /línea/.test(r.data.error) && /fecha/.test(r.data.error) && /descripción/.test(r.data.error), obtenido: `${r.status}: ${r.data.error}` };
+    });
 
-  await caso('CP-009', 'Línea inactiva oculta al público (RN-10)', 'Buscar "99" sin sesión', 'No aparece (0 resultados)', async () => {
-    cookie = '';
-    const r = await api('GET', '/lineas?q=99');
-    return { ok: r.status === 200 && r.data.length === 0, obtenido: `${r.data.length} resultado(s)` };
-  });
+  await caso('CP-009', 'CU05 Fecha futura (flujo 4b, RN-13)', 'Incidente con fecha 2099-01-01',
+    'Rechaza: la fecha no puede ser posterior a hoy', async () => {
+      anonimo();
+      const r = await api('POST', '/reportes', { tipo: 'INCIDENTE', linea_id: 1, fecha_suceso: '2099-01-01', tipo_incidente: 'ROBO', descripcion: 'Descripción suficientemente larga.' });
+      return { ok: r.status === 400, obtenido: `${r.status}: ${r.data.error}` };
+    });
+
+  await caso('CP-010', 'CU13 Revisar sin observación (CA012)', 'Revisor verifica el reporte sin escribir observación',
+    'Rechaza y el reporte sigue PENDIENTE', async () => {
+      await revisor();
+      const lista = await api('GET', '/reportes?estado=PENDIENTE');
+      const rep = lista.data.find((x) => x.codigo === globalThis.__codigo);
+      const r = await api('PATCH', `/reportes/${rep.id}/estado`, { estado: 'VERIFICADO', observacion: '  ' });
+      anonimo();
+      const c = await api('GET', `/reportes/${globalThis.__codigo}`);
+      globalThis.__repId = rep.id;
+      return { ok: r.status === 400 && c.data.estado === 'PENDIENTE', obtenido: `${r.status}: ${r.data.error}; estado=${c.data.estado}` };
+    });
+
+  await caso('CP-011', 'CU13 + CU06 Verificar y publicar (CA010, RN-11, RNF13)', 'Revisor verifica con observación; luego consulta pública de incidentes de la línea 12',
+    'Queda VERIFICADO, se publica y NO expone contacto del denunciante', async () => {
+      await revisor();
+      const r = await api('PATCH', `/reportes/${globalThis.__repId}/estado`, { estado: 'VERIFICADO', observacion: 'Confirmado por el operador.' });
+      anonimo();
+      const pub = await api('GET', '/lineas/1/incidentes');
+      const consulta = await api('GET', `/reportes/${globalThis.__codigo}`);
+      const aparece = pub.data.some((i) => i.codigo === globalThis.__codigo);
+      const filtraContacto = JSON.stringify(pub.data).includes('contacto') || 'contacto' in consulta.data;
+      return { ok: r.status === 200 && aparece && !filtraContacto && consulta.data.estado === 'VERIFICADO', obtenido: `revisión=${r.status}; publicado=${aparece}; contacto expuesto=${filtraContacto}` };
+    });
+
+  await caso('CP-012', 'CU13 Reporte rechazado no se publica (CA011)', 'Reclamo de cobro rechazado con observación',
+    'Queda RECHAZADO y no aparece en incidentes públicos', async () => {
+      anonimo();
+      const n = await api('POST', '/reportes', { tipo: 'COBRO', linea_id: 2, fecha_suceso: '2026-12-21', hora_cobro: '23:30', monto_cobrado: 5, categoria_id: 1, descripcion: 'Me cobraron más del pasaje regular.' });
+      await revisor();
+      const lista = await api('GET', '/reportes?estado=PENDIENTE');
+      const rep = lista.data.find((x) => x.codigo === n.data.codigo);
+      const r = await api('PATCH', `/reportes/${rep.id}/estado`, { estado: 'RECHAZADO', observacion: 'Sin sustento suficiente.' });
+      anonimo();
+      const pub = await api('GET', '/lineas/2/incidentes');
+      return { ok: r.data.estado === 'RECHAZADO' && !pub.data.some((i) => i.codigo === n.data.codigo), obtenido: `estado=${r.data.estado}; publicado=${pub.data.some((i) => i.codigo === n.data.codigo)}` };
+    });
+
+  await caso('CP-013', 'CU07 Consultar estado con código (RF23)', 'GET /reportes/{codigo} con un código existente e inexistente',
+    '200 con el estado para el existente y 404 para el inexistente', async () => {
+      anonimo();
+      const a = await api('GET', `/reportes/${globalThis.__codigo}`);
+      const b = await api('GET', '/reportes/MSCZ-NOEXISTE');
+      return { ok: a.status === 200 && b.status === 404, obtenido: `existente=${a.status} (${a.data.estado}); inexistente=${b.status}` };
+    });
+
+  await caso('CP-014', 'CU08 Número de línea único (RN-01)', 'Crear línea con número "35" ya existente',
+    'Rechaza con 409', async () => {
+      await admin();
+      const r = await api('POST', '/lineas', { numero: '35', nombre: 'Duplicada', operador: 'X', fuente: 'Prueba' });
+      return { ok: r.status === 409, obtenido: `${r.status}: ${r.data.error}` };
+    });
+
+  await caso('CP-015', 'CU08 Línea activa necesita ruta con 2 paradas (RN-02)', 'Activar la línea 99 que no tiene ruta',
+    'Rechaza la activación', async () => {
+      await admin();
+      const l = (await api('GET', '/lineas?q=99')).data[0];
+      const r = await api('PUT', `/lineas/${l.id}`, { numero: '99', nombre: l.nombre, operador: l.operador, fuente: l.fuente, estado: 'ACTIVA' });
+      return { ok: r.status === 400, obtenido: `${r.status}: ${r.data.error}` };
+    });
+
+  await caso('CP-016', 'CU08 Eliminar parada en línea activa (RN-05)', 'Eliminar la parada 1 (Plaza 24 de Septiembre)',
+    'Bloquea con 409', async () => {
+      await admin();
+      const r = await api('DELETE', '/paradas/1');
+      return { ok: r.status === 409, obtenido: `${r.status}: ${r.data.error}` };
+    });
+
+  await caso('CP-017', 'CU08 Coordenadas inválidas (RN-06)', 'Crear parada con latitud 120',
+    'Rechaza con 400', async () => {
+      await admin();
+      const r = await api('POST', '/paradas', { nombre: 'X', zona: 'Y', latitud: 120, longitud: -63 });
+      return { ok: r.status === 400, obtenido: `${r.status}: ${r.data.error}` };
+    });
+
+  await caso('CP-018', 'CU10 Registrar micro y capacidad (RF13, RN-14)', 'Crear micro placa 9999-ZZZ capacidad 40 y repetirlo',
+    'Primero 201, repetido 409; capacidad 0 rechazada', async () => {
+      await admin();
+      const a = await api('POST', '/micros', { placa: '9999-zzz', capacidad_maxima: 40 });
+      const b = await api('POST', '/micros', { placa: '9999-ZZZ', capacidad_maxima: 40 });
+      const c = await api('POST', '/micros', { placa: '0000-AAA', capacidad_maxima: 0 });
+      return { ok: a.status === 201 && b.status === 409 && c.status === 400, obtenido: `${a.status}/${b.status}/${c.status}` };
+    });
+
+  await caso('CP-019', 'CU01 Planificar viaje (RF20, RN-09)', 'Origen Plan 3000 (8) → Plaza (1) y el inverso',
+    'Ofrece 35 IDA; el inverso ofrece 35 VUELTA y nunca IDA', async () => {
+      anonimo();
+      const a = await api('GET', '/planificar?origen=8&destino=1');
+      const b = await api('GET', '/planificar?origen=1&destino=8');
+      const ok = a.data.opciones.some((o) => o.numero === '35' && o.sentido === 'IDA') &&
+        b.data.opciones.some((o) => o.numero === '35' && o.sentido === 'VUELTA') && !b.data.opciones.some((o) => o.numero === '35' && o.sentido === 'IDA');
+      return { ok, obtenido: `8→1: ${a.data.opciones.map((o) => `${o.numero}/${o.sentido}`).join(', ')} | 1→8: ${b.data.opciones.map((o) => `${o.numero}/${o.sentido}`).join(', ')}` };
+    });
+
+  await caso('CP-020', 'Línea inactiva oculta al público (RN-10)', 'Buscar "99" sin sesión',
+    '0 resultados', async () => {
+      anonimo();
+      const r = await api('GET', '/lineas?q=99');
+      return { ok: r.data.length === 0, obtenido: `${r.data.length} resultado(s)` };
+    });
 
   server.close();
-  try { fs.rmSync(tmp, { force: true }); } catch { /* en Windows el archivo sigue abierto; es temporal */ }
+  try { fs.rmSync(tmp, { force: true }); } catch { /* el archivo temporal sigue abierto en Windows */ }
   let fallidas = 0;
   for (const r of resultados) {
     if (r.estado === 'FALLIDA') fallidas++;

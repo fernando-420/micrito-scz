@@ -17,11 +17,11 @@ function cargarSesion(req, _res, next) {
   next();
 }
 
-/** RN-07: solo el administrador modifica datos. */
-function requiereAdmin(req, _res, next) {
+/** RN-07 / RNF09-RNF10: exige sesión y uno de los roles indicados (matriz de actores y permisos). */
+const requiereRol = (...roles) => (req, _res, next) => {
   if (!req.usuario) return next(new AppError('Debe iniciar sesión', 401));
-  if (req.usuario.rol !== 'ADMIN') return next(new AppError('No autorizado', 403));
+  if (!roles.includes(req.usuario.rol)) return next(new AppError('No tiene permiso para esta operación', 403));
   next();
-}
+};
 
-module.exports = { cargarSesion, requiereAdmin };
+module.exports = { cargarSesion, requiereRol };
