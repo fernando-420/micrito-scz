@@ -9,6 +9,8 @@ const { Document, Packer, Paragraph, TextRun, Header, AlignmentType, PageNumber,
 
 const ROOT = 'C:/Users/Usuario/AppData/Local/Temp/claude/s/089765674570/scratchpad/';
 const MOD = JSON.parse(fs.readFileSync(ROOT + 'informe/modelo.json', 'utf8'));
+require('./patch')(MOD);
+const FIGMAP = { 'image2.png': ROOT + 'informe/img/casos-uso-final.png', 'image1.png': ROOT + 'informe/img/clases-final.png' };
 const MEDIA = ROOT + 'modelo/word/media/';
 const PAGES = fs.existsSync(ROOT + 'informe/pages.json') ? JSON.parse(fs.readFileSync(ROOT + 'informe/pages.json', 'utf8')) : [];
 const OUT = process.argv[2] || (ROOT + 'informe/Informe_Final_MICRITO_SCZ.docx');
@@ -22,6 +24,7 @@ const h3 = (t) => H3(t);
 function wrapHeadings(nodes) { return nodes; }
 
 /* ---------- emisión de bloques del modelo ---------- */
+const optsTabla = (rows) => { const h = rows[0]; if (h[h.length - 1] === 'Estado final') return { model: true, size: 17, widths: h[1] === 'Grupo' ? [750, 1150, 2950, 1100, 1050, 2026] : [850, 1250, 2850, 1000, 1000, 2076] }; return { model: true }; };
 function emitModel(from, to, lv = {}, patch = {}) {
   const out = [];
   for (let i = from; i <= to; i++) {
@@ -38,13 +41,13 @@ function emitModel(from, to, lv = {}, patch = {}) {
     if (mt && MOD[i + 1] && MOD[i + 2] && MOD[i + 2].k === 'table') {
       const old = mt[1];
       out.push(...capTabla(MOD[i + 1].text.trim(), old === 'A1' ? 'a1' : null, old));
-      out.push(tabla(MOD[i + 2].rows, { model: true }));
+      out.push(tabla(MOD[i + 2].rows, optsTabla(MOD[i + 2].rows)));
       i += 2; continue;
     }
     const mf = t.match(/^Figura (\d+)$/);
     if (mf && MOD[i + 2] && MOD[i + 2].img) {
       out.push(...capFigura(MOD[i + 1].text.trim(), null, mf[1]));
-      out.push(figura(MEDIA + MOD[i + 2].img.replace('media/', ''), { maxW: 580, maxH: 640 }));
+      out.push(figura(FIGMAP[MOD[i + 2].img.replace('media/', '')] || (MEDIA + MOD[i + 2].img.replace('media/', '')), { maxW: 580, maxH: 640 }));
       i += 2; continue;
     }
     if (b.img) continue;
@@ -191,6 +194,7 @@ async function main() {
   const CAPD = 'C:/Users/Usuario/Documents/micrito-scz/docs/capturas/';
   fs.readdirSync(CAPD).forEach((f) => imgs.push(CAPD + f));
   fs.readdirSync(ROOT + 'informe/img').filter((f) => /\.(png|jpg)$/.test(f)).forEach((f) => imgs.push(ROOT + 'informe/img/' + f));
+  fs.readdirSync(ROOT + 'informe/img').filter((f) => /final\.png$/.test(f)).forEach((f) => imgs.push(ROOT + 'informe/img/' + f));
   fs.readdirSync(MEDIA).filter((f) => /\.png$/.test(f)).forEach((f) => imgs.push(MEDIA + f));
   for (const p of imgs) await loadImg(p);
 
@@ -268,6 +272,9 @@ async function main() {
   console.log('docx ok, entradas de índice:', entries.length, 'tablas:', reg.tab, 'figuras:', reg.fig);
 }
 main().catch((e) => { console.error(e); process.exit(1); });
+
+
+
 
 
 
