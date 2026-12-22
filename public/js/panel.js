@@ -137,18 +137,39 @@ async function rutaYHorario(id) {
   pintar();
 }
 
-/* ---------- Paradas ---------- */
+/* ---------- Paradas (agrupadas por línea) ---------- */
+let vistaParadas = 'linea';
 async function paradas() {
-  const ps = await api('GET', '/paradas');
-  app.innerHTML = `<div class="row pagehead"><div><h1>Paradas</h1><p class="sub">Puntos de ascenso y descenso, oficiales o referenciales.</p></div><button id="nueva">+ Nueva parada</button></div>
-    <table><thead><tr><th>Nombre</th><th>Zona</th><th>Tipo</th><th>Coordenadas</th><th></th></tr></thead><tbody>
-    ${ps.map((p) => `<tr><td>${esc(p.nombre)}</td><td>${esc(p.zona)}</td><td>${esc(p.tipo)}</td><td class="meta">${p.latitud}, ${p.longitud}</td>
-      <td class="actions"><button class="sec sm" data-e="${p.id}">Editar</button><button class="danger sm" data-x="${p.id}">Eliminar</button></td></tr>`).join('')}</tbody></table>`;
+  const [ps, lineasLista] = await Promise.all([api('GET', '/paradas'), api('GET', '/lineas')]);
+  const detalles = await Promise.all(lineasLista.map((l) => api('GET', '/lineas/' + l.id)));
+  const filaParada = (p, orden) => `<tr><td>${orden ?? ''}</td><td><strong>${esc(p.nombre)}</strong></td><td>${esc(p.zona)}</td><td>${esc(p.tipo)}</td><td class="meta">${p.latitud}, ${p.longitud}</td>
+      <td class="actions"><button class="sec sm" data-e="${p.id}">Editar</button><button class="danger sm" data-x="${p.id}">Eliminar</button></td></tr>`;
+  const cab = '<thead><tr><th>#</th><th>Parada</th><th>Zona</th><th>Tipo</th><th>Coordenadas</th><th></th></tr></thead>';
+  const porId = new Map(ps.map((p) => [p.id, p]));
+
+  const grupos = detalles.map((l) => {
+    const bloques = Object.entries(l.rutas).map(([sentido, r]) => `
+      <h3 style="margin:14px 0 6px;font-size:15px">${sentido === 'IDA' ? 'Ida' : 'Vuelta'} <span class="meta">· ${r.paradas.length} paradas</span></h3>
+      <table class="resp">${cab}<tbody>${r.paradas.map((rp) => filaParada(porId.get(rp.parada_id ?? rp.id) || rp, rp.orden)).join('') || '<tr><td colspan="6" class="empty">Sin paradas.</td></tr>'}</tbody></table>`).join('');
+    return `<div class="card" style="margin-bottom:16px"><div class="result" style="margin-bottom:0"><div class="badge sm">${esc(l.numero)}</div>
+      <div><strong>${esc(l.nombre)}</strong> <span class="pill ${l.estado === 'ACTIVA' ? 'ok' : 'warn'}">${esc(l.estado)}</span><div class="meta">${esc(l.operador)}</div></div></div>
+      ${bloques || '<p class="meta" style="margin:10px 0 0">Esta línea aún no tiene ruta. Agrégala desde la sección Líneas.</p>'}</div>`;
+  }).join('');
+  const sinLinea = ps.filter((p) => !p.lineas.length);
+
+  app.innerHTML = `<div class="row pagehead"><div><h1>Paradas</h1><p class="sub">Cada línea con las paradas de su recorrido, en orden. Una parada puede ser compartida por varias líneas.</p></div><button id="nueva">+ Nueva parada</button></div>
+    <div class="tabs"><button data-v="linea" class="${vistaParadas === 'linea' ? 'on' : ''}">Por línea</button><button data-v="todas" class="${vistaParadas === 'todas' ? 'on' : ''}">Todas (${ps.length})</button></div>
+    ${vistaParadas === 'linea' ? `${grupos}
+      ${sinLinea.length ? `<div class="card"><strong>Paradas sin línea asignada (${sinLinea.length})</strong><p class="meta">Existen en el sistema pero ninguna ruta las usa todavía.</p>
+        <table class="resp">${cab}<tbody>${sinLinea.map((p) => filaParada(p)).join('')}</tbody></table></div>` : ''}`
+    : `<table class="resp"><thead><tr><th>Parada</th><th>Zona</th><th>Líneas que pasan</th><th>Tipo</th><th>Coordenadas</th><th></th></tr></thead><tbody>
+      ${ps.map((p) => `<tr><td><strong>${esc(p.nombre)}</strong></td><td>${esc(p.zona)}</td><td>${p.lineas.length ? p.lineas.map((l) => `<span class="pill ${l.estado === 'ACTIVA' ? 'ok' : 'warn'}" title="${esc(l.nombre)}">Línea ${esc(l.numero)}</span>`).join(' ') : '<span class="meta">Sin líneas asignadas</span>'}</td><td>${esc(p.tipo)}</td><td class="meta">${p.latitud}, ${p.longitud}</td>
+        <td class="actions"><button class="sec sm" data-e="${p.id}">Editar</button><button class="danger sm" data-x="${p.id}">Eliminar</button></td></tr>`).join('')}</tbody></table>`}`;
   $('#nueva').addEventListener('click', () => formParada());
+  $$('.tabs [data-v]').forEach((b) => b.addEventListener('click', () => { vistaParadas = b.dataset.v; paradas(); }));
   $$('[data-e]').forEach((b) => b.addEventListener('click', () => formParada(ps.find((p) => p.id == b.dataset.e))));
   $$('[data-x]').forEach((b) => b.addEventListener('click', () => confirmar('¿Eliminar esta parada?') && accion(() => api('DELETE', '/paradas/' + b.dataset.x))));
-}
-function formParada(p) {
+}function formParada(p) {
   const d = modal(`<form><h2 style="margin-top:0">${p ? 'Editar' : 'Nueva'} parada</h2><div class="row">
     <div class="field" style="flex:2"><label>Nombre *</label><input name="nombre" value="${esc(p?.nombre)}" required></div>
     <div class="field"><label>Zona *</label><input name="zona" value="${esc(p?.zona)}" required></div></div>

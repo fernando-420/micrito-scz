@@ -18,7 +18,16 @@ function validar(d) {
   return { nombre, zona, latitud, longitud, tipo };
 }
 
-const listar = (q) => paradas.listar(String(q || '').trim());
+// Cada parada incluye las líneas que pasan por ella (el público solo ve líneas activas, RN-10)
+async function listar(q, esAdmin) {
+  const [lista, pares] = await Promise.all([paradas.listar(String(q || '').trim()), paradas.lineasPorParada(!esAdmin)]);
+  const mapa = new Map();
+  for (const x of pares) {
+    if (!mapa.has(x.parada_id)) mapa.set(x.parada_id, []);
+    mapa.get(x.parada_id).push({ id: x.id, numero: x.numero, nombre: x.nombre, estado: x.estado });
+  }
+  return lista.map((p) => ({ ...p, lineas: mapa.get(p.id) || [] }));
+}
 
 async function detalle(id, esAdmin) {
   const p = await paradas.porId(id);

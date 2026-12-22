@@ -16,6 +16,11 @@ module.exports = {
     FROM ruta_parada rp JOIN ruta r ON r.id = rp.ruta_id JOIN linea l ON l.id = r.linea_id
     WHERE rp.parada_id = ? ${soloActivas ? "AND l.estado = 'ACTIVA'" : ''}
     ORDER BY l.numero, r.sentido`, [paradaId]),
+  lineasPorParada: (soloActivas) => q(`
+    SELECT DISTINCT rp.parada_id, l.id, l.numero, l.nombre, l.estado
+    FROM ruta_parada rp JOIN ruta r ON r.id = rp.ruta_id JOIN linea l ON l.id = r.linea_id
+    ${soloActivas ? "WHERE l.estado = 'ACTIVA'" : ''}
+    ORDER BY CAST(l.numero AS UNSIGNED), l.numero`),
   async usadaEnLineaActiva(paradaId) {
     const [r] = await q(`SELECT COUNT(*) AS n FROM ruta_parada rp JOIN ruta r ON r.id = rp.ruta_id JOIN linea l ON l.id = r.linea_id
       WHERE rp.parada_id = ? AND l.estado = 'ACTIVA'`, [paradaId]);
